@@ -1,0 +1,132 @@
+{
+ "iteration": 3,
+ "expert": "tactics",
+ "enabled": [
+  "facts",
+  "tactics",
+  "xg"
+ ],
+ "scores": {
+  "fra.1:401876405": {
+   "facts": 8,
+   "xg": 10,
+   "tactics": 10,
+   "context": 2.0,
+   "odds": 6,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 8.95
+  },
+  "fra.1:401876407": {
+   "facts": 8,
+   "xg": 10,
+   "tactics": 10,
+   "context": 2.0,
+   "odds": 6,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 8.6
+  },
+  "fra.1:401876406": {
+   "facts": 8,
+   "xg": 10,
+   "tactics": 8.0,
+   "context": 2.0,
+   "odds": 6,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 8.6
+  },
+  "eng.1:401878758": {
+   "facts": 8,
+   "xg": 10,
+   "tactics": 8.0,
+   "context": 2.0,
+   "odds": 6,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 8.6
+  },
+  "eng.1:401878760": {
+   "facts": 8,
+   "xg": 10,
+   "tactics": 10,
+   "context": 2.0,
+   "odds": 6,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 8.95
+  },
+  "eng.1:401878757": {
+   "facts": 8,
+   "xg": 10,
+   "tactics": 10,
+   "context": 2.0,
+   "odds": 6,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 8.95
+  },
+  "ger.1:401884740": {
+   "facts": 8,
+   "xg": 10,
+   "tactics": 10,
+   "context": 2.0,
+   "odds": 6,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 8.95
+  },
+  "ger.1:401884745": {
+   "facts": 8,
+   "xg": 10,
+   "tactics": 10,
+   "context": 2.0,
+   "odds": 6,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 8.6
+  },
+  "ita.1:401874810": {
+   "facts": 8,
+   "xg": 10,
+   "tactics": 10,
+   "context": 2.0,
+   "odds": 6,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 8.95
+  },
+  "esp.1:401882808": {
+   "facts": 8,
+   "xg": 10,
+   "tactics": 10,
+   "context": 2.0,
+   "odds": 6,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 8.6
+  }
+ },
+ "avg": 6.64
+}

@@ -1,0 +1,1081 @@
+{
+ "fra.1:401876405": {
+  "id": "fra.1:401876405",
+  "teams": [
+   "Toulouse",
+   "Strasbourg"
+  ],
+  "text": "Le rideau se lève sur Toulouse - Strasbourg. Pas une simple affiche : un film à deux visages, avec un favori qui n'a pas encore gagné la salle. Le dossier penche pour Toulouse : 52% contre 27% pour Strasbourg, et 21% de nul. Le scénario le plus probable ? 1-1. Mais un film ne se résume jamais à sa dernière image. Premier acte : Toulouse. 8 points sur cinq matchs, une forme qui parle (DNVNV). Sur le plan du jeu, Toulouse crée 1,59 xG et concède 1,23. Le volume est de 12,9 tirs par match sur la saison, 11,2 sur les cinq derniers. La qualité suit : 0,145 puis 0,142 xG par tir. La finition, elle, raconte une autre histoire : -4,85 buts vs xG sur la saison, +0,07 sur les cinq derniers. Deuxième acte : Strasbourg. 3 points sur cinq matchs (VDDDD). Strasbourg crée 1,21 xG et concède 1,48. Le volume est de 13,0 tirs par match sur la saison, 12,8 sur les cinq derniers, pour une qualité de 0,101 puis 0,095 xG par tir. La finition est de +5,14 buts vs xG sur la saison, +1,95 sur les cinq derniers. Les trajectoires se croisent. Toulouse prend 8 points sur ses 5 derniers matchs, Strasbourg 3. Les deux attaques produisent 3,2 buts par match en cumulé récent. Toulouse a des occasions de meilleure qualité que Strasbourg (0,142 vs 0,095 xG/tir). Strasbourg finit au-dessus de l'attendu sur les 5 derniers (+1,95 buts vs xG). Les failles du scénario : Strasbourg subit les xG dans 6 de ses 10 derniers matchs. Le signal de forme oppose Toulouse (Solide) a Strasbourg (Sous-performance). chances : signaux contradictoires entre les deux camps. Le décor : Toulouse est 12e avec 10 points, Strasbourg est 13e avec 10 points; le repos donne 6 jours a Toulouse et 6 jours a Strasbourg. Les radars dessinent deux profils : Toulouse affiche 53 en attaque et 72 en défense, Strasbourg 28 et 53. Les clés à surveiller : le match a une pente offensive (55/100), Toulouse peut confisquer le contrôle (59/100), la finition de Toulouse peut faire la différence (55/100). Et si le scénario basculait ? Si Toulouse convertit ses occasions récentes, la salle peut exploser. Si Strasbourg impose son jeu, le film change de camp. La volatilité de 58/100 dit assez : rien n'est plié. Le film a plusieurs fins possibles. Si Toulouse impose son rythme, Strasbourg devra courir après le ballon et le scénario peut basculer. Si Strasbourg trouve la faille en premier, la salle change de camp. Le premier but ne décide pas tout, mais il change la lumière. Le dossier final penche pour Toulouse à 52%, avec une volatilité de 58/100. Le scénario le plus probable reste 1-1, mais le premier but peut changer le genre du match. Qui tiendra le premier rôle quand le rideau se lèvera ?",
+  "words": 485,
+  "source": "draft",
+  "model": "draft-only",
+  "final": {
+   "h": 52,
+   "d": 21,
+   "a": 27
+  },
+  "confidence": 0.72,
+  "volatility": 58,
+  "storylines": [
+   "contrôle domicile",
+   "dynamique extérieur",
+   "dynamique domicile",
+   "match fermé"
+  ],
+  "tensions": [
+   "chances : signaux contradictoires entre les deux camps"
+  ],
+  "drivers": [
+   {
+    "source": "Tendances",
+    "statement": "Toulouse prend 8 points sur ses 5 derniers matchs, Strasbourg 3.",
+    "evidence": "Toulouse : 2V-2N-1D · Strasbourg : 1V-0N-4D",
+    "confidence": 0.72,
+    "strength": 0.216
+   },
+   {
+    "source": "Tendances",
+    "statement": "Les deux attaques produisent 3,2 buts par match en cumule recent.",
+    "evidence": "BTTS 2/5 et 4/5 · +2,5 3/5 et 5/5",
+    "confidence": 0.58,
+    "strength": 0.197
+   },
+   {
+    "source": "Trajectoire",
+    "statement": "La trajectoire xGD de Toulouse decroche (-0,51 sur la periode).",
+    "evidence": "Dernier croisement reel/attendu : 2026-10-25",
+    "confidence": 0.58,
+    "strength": 0.192
+   },
+   {
+    "source": "Profil de chances",
+    "statement": "Toulouse a des occasions de meilleure qualite que Strasbourg (0,142 vs 0,095 xG/tir).",
+    "evidence": "Finition 5 : +0,07 vs +1,95",
+    "confidence": 0.58,
+    "strength": 0.186
+   },
+   {
+    "source": "Constellation",
+    "statement": "Toulouse domine les xG dans 6 de ses 10 derniers matchs.",
+    "evidence": "xG 5 : 1,59 · xGA 5 : 1,23",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Trajectoire",
+    "statement": "La trajectoire xGD de Strasbourg monte (+0,46 sur la periode).",
+    "evidence": "Dernier croisement reel/attendu : 2026-10-25",
+    "confidence": 0.58,
+    "strength": 0.173
+   },
+   {
+    "source": "Constellation",
+    "statement": "Strasbourg subit les xG dans 6 de ses 10 derniers matchs.",
+    "evidence": "xG 5 : 1,21 · xGA 5 : 1,48",
+    "confidence": 0.58,
+    "strength": 0.162
+   },
+   {
+    "source": "Tendances",
+    "statement": "Le signal de forme oppose Toulouse (Solide) a Strasbourg (Sous-performance).",
+    "evidence": "Phase en cours : Solide / Sous-perf.",
+    "confidence": 0.48,
+    "strength": 0.144
+   }
+  ],
+  "shapes": {
+   "open": 55,
+   "closed": 52,
+   "ctrl_h": 59,
+   "ctrl_a": 50,
+   "press_h": 50,
+   "press_a": 50,
+   "transition": 50,
+   "setpiece": 50,
+   "fatigue_h": 50,
+   "fatigue_a": 50,
+   "fragile_h": 50,
+   "fragile_a": 66,
+   "volatile": 74,
+   "momentum_h": 67,
+   "momentum_a": 57,
+   "finish_h": 55,
+   "finish_a": 54,
+   "pressure_h": 50,
+   "pressure_a": 50
+  }
+ },
+ "fra.1:401876407": {
+  "id": "fra.1:401876407",
+  "teams": [
+   "PSG",
+   "Troyes"
+  ],
+  "text": "Le rideau se lève sur PSG - Troyes. Pas une simple affiche : un film à deux visages, avec un favori qui n'a pas encore gagné la salle. Le dossier penche pour PSG : 55% contre 24% pour Troyes, et 21% de nul. Le scénario le plus probable ? 1-1. Mais un film ne se résume jamais à sa dernière image. Premier acte : PSG. 12 points sur cinq matchs, une forme qui parle (VVVDV). Sur le plan du jeu, PSG crée 2,21 xG et concède 1,54. Le volume est de 16,8 tirs par match sur la saison, 14,8 sur les cinq derniers. La qualité suit : 0,133 puis 0,149 xG par tir. La finition, elle, raconte une autre histoire : -3,44 buts vs xG sur la saison, +3,97 sur les cinq derniers. Deuxième acte : Troyes. 4 points sur cinq matchs (VNDDD). Troyes crée 1,15 xG et concède 1,20. Le volume est de 13,7 tirs par match sur la saison, 13,6 sur les cinq derniers, pour une qualité de 0,090 puis 0,084 xG par tir. La finition est de -4,09 buts vs xG sur la saison, -2,73 sur les cinq derniers. Les trajectoires se croisent. PSG prend 12 points sur ses 5 derniers matchs, Troyes 4. La trajectoire xGD de PSG decroche (-0,91 sur la période). PSG a des occasions de meilleure qualité que Troyes (0,149 vs 0,084 xG/tir). Les deux blocs promettent un total élevé (3,05 buts attendus). Les failles du scénario : PSG vit au-dessus de son jeu : +1,94 buts de plus que les xG sur la période. PSG surperforme sur les 5 derniers (+0,72 pt/match de plus que son jeu). forme : le rythme du match est conteste (ouverture contre fermeture) chances : le rythme du match est conteste (ouverture contre fermeture). Le décor : PSG est 1e avec 20 points, Troyes est 16e avec 8 points; le repos donne 5 jours a PSG et 8 jours a Troyes. Les radars dessinent deux profils : PSG affiche 91 en attaque et 47 en défense, Troyes 22 et 78. Les clés à surveiller : le match a une pente offensive (58/100), le bloc peut se refermer (55/100 de fermeture), PSG peut confisquer le contrôle (60/100), la finition de PSG peut faire la différence (59/100). Et si le scénario basculait ? Si PSG convertit ses occasions récentes, la salle peut exploser. Si Troyes impose son jeu, le film change de camp. La volatilité de 57/100 dit assez : rien n'est plié. Le film a plusieurs fins possibles. Si PSG impose son rythme, Troyes devra courir après le ballon et le scénario peut basculer. Si Troyes trouve la faille en premier, la salle change de camp. Le premier but ne décide pas tout, mais il change la lumière. Le dossier final penche pour PSG à 55%, avec une volatilité de 57/100. Le scénario le plus probable reste 1-1, mais le premier but peut changer le genre du match. Qui tiendra le premier rôle quand le rideau se lèvera ?",
+  "words": 514,
+  "source": "draft",
+  "model": "draft-only",
+  "final": {
+   "h": 55,
+   "d": 21,
+   "a": 24
+  },
+  "confidence": 0.8,
+  "volatility": 57,
+  "storylines": [
+   "fragilité domicile",
+   "spectacle offensif",
+   "dynamique extérieur",
+   "fragilité extérieur"
+  ],
+  "tensions": [
+   "forme : le rythme du match est conteste (ouverture contre fermeture)",
+   "chances : le rythme du match est conteste (ouverture contre fermeture)"
+  ],
+  "drivers": [
+   {
+    "source": "Tendances",
+    "statement": "PSG prend 12 points sur ses 5 derniers matchs, Troyes 4.",
+    "evidence": "PSG : 4V-0N-1D · Troyes : 1V-1N-3D",
+    "confidence": 0.72,
+    "strength": 0.346
+   },
+   {
+    "source": "Trajectoire",
+    "statement": "La trajectoire xGD de PSG decroche (-0,91 sur la periode).",
+    "evidence": "Dernier croisement reel/attendu : 2026-10-20",
+    "confidence": 0.58,
+    "strength": 0.343
+   },
+   {
+    "source": "Trajectoire",
+    "statement": "PSG vit au-dessus de son jeu : +1,94 buts de plus que les xG sur la periode.",
+    "evidence": "Points reels +2,40 vs attendus +1,68 sur 5",
+    "confidence": 0.6,
+    "strength": 0.204
+   },
+   {
+    "source": "Tendances",
+    "statement": "Les deux attaques produisent 4,0 buts par match en cumule recent.",
+    "evidence": "BTTS 3/5 et 1/5 · +2,5 4/5 et 1/5",
+    "confidence": 0.58,
+    "strength": 0.197
+   },
+   {
+    "source": "Profil de chances",
+    "statement": "PSG a des occasions de meilleure qualite que Troyes (0,149 vs 0,084 xG/tir).",
+    "evidence": "Finition 5 : +3,97 vs -2,73",
+    "confidence": 0.58,
+    "strength": 0.186
+   },
+   {
+    "source": "Table meritee",
+    "statement": "PSG surperforme sur les 5 derniers (+0,72 pt/match de plus que son jeu).",
+    "evidence": "Points 5 : +2,40 vs attendus +1,68",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Constellation",
+    "statement": "PSG domine les xG dans 4 de ses 10 derniers matchs.",
+    "evidence": "xG 5 : 2,21 · xGA 5 : 1,54",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Trajectoire",
+    "statement": "La trajectoire xGD de Troyes monte (+0,45 sur la periode).",
+    "evidence": "Dernier croisement reel/attendu : aucun",
+    "confidence": 0.58,
+    "strength": 0.17
+   }
+  ],
+  "shapes": {
+   "open": 58,
+   "closed": 55,
+   "ctrl_h": 60,
+   "ctrl_a": 50,
+   "press_h": 50,
+   "press_a": 50,
+   "transition": 50,
+   "setpiece": 50,
+   "fatigue_h": 53,
+   "fatigue_a": 50,
+   "fragile_h": 64,
+   "fragile_a": 69,
+   "volatile": 76,
+   "momentum_h": 73,
+   "momentum_a": 57,
+   "finish_h": 59,
+   "finish_a": 50,
+   "pressure_h": 53,
+   "pressure_a": 50
+  }
+ },
+ "fra.1:401876406": {
+  "id": "fra.1:401876406",
+  "teams": [
+   "Rennes",
+   "Lille"
+  ],
+  "text": "Le rideau se lève sur Rennes - Lille. Pas une simple affiche : un film à deux visages, avec un favori qui n'a pas encore gagné la salle. Le dossier penche pour Lille : 42% contre 41% pour Rennes, et 18% de nul. Le scénario le plus probable ? 1-2. Mais un film ne se résume jamais à sa dernière image. Premier acte : Rennes. 6 points sur cinq matchs, une forme qui parle (DVDVD). Sur le plan du jeu, Rennes crée 2,36 xG et concède 2,57. Le volume est de 16,3 tirs par match sur la saison, 15,8 sur les cinq derniers. La qualité suit : 0,128 puis 0,149 xG par tir. La finition, elle, raconte une autre histoire : +1,21 buts vs xG sur la saison, +0,19 sur les cinq derniers. Deuxième acte : Lille. 8 points sur cinq matchs (VNNVD). Lille crée 1,51 xG et concède 1,23. Le volume est de 11,8 tirs par match sur la saison, 12,6 sur les cinq derniers, pour une qualité de 0,120 puis 0,120 xG par tir. La finition est de -0,69 buts vs xG sur la saison, -2,55 sur les cinq derniers. Les trajectoires se croisent. Les deux attaques produisent 3,0 buts par match en cumulé récent. La trajectoire xGD de Lille monte (+0,52 sur la période). Rennes a des occasions de meilleure qualité que Lille (0,149 vs 0,120 xG/tir). Rennes crée plus de volume que Lille sur les 5 derniers (15,8 vs 12,6 tirs/match). Les failles du scénario : Lille est en retard sur son jeu : -0,48 buts de moins que les xG sur la période. Rennes merite mieux sur les 5 derniers (-0,15 pt/match de retard sur son jeu). rythme : spectacle offensif contre match fermé chances : le rythme du match est conteste (ouverture contre fermeture). Le décor : Rennes est 5e avec 16 points, Lille est 2e avec 18 points; le repos donne 5 jours a Rennes et 6 jours a Lille. Les radars dessinent deux profils : Rennes affiche 97 en attaque et 9 en défense, Lille 47 et 66. Les clés à surveiller : le match a une pente offensive (61/100), le bloc peut se refermer (58/100 de fermeture), la finition de Rennes peut faire la différence (55/100). Et si le scénario basculait ? Si Rennes convertit ses occasions récentes, la salle peut exploser. Si Lille impose son jeu, le film change de camp. La volatilité de 67/100 dit assez : rien n'est plié. Le film a plusieurs fins possibles. Si Rennes impose son rythme, Lille devra courir après le ballon et le scénario peut basculer. Si Lille trouve la faille en premier, la salle change de camp. Le premier but ne décide pas tout, mais il change la lumière. Le dossier final penche pour Lille à 42%, avec une volatilité de 67/100. Le scénario le plus probable reste 1-2, mais le premier but peut changer le genre du match. Qui tiendra le premier rôle quand le rideau se lèvera ?",
+  "words": 513,
+  "source": "draft",
+  "model": "draft-only",
+  "final": {
+   "h": 41,
+   "d": 18,
+   "a": 42
+  },
+  "confidence": 0.76,
+  "volatility": 67,
+  "storylines": [
+   "spectacle offensif",
+   "dynamique extérieur",
+   "jeu ouvert",
+   "match fermé"
+  ],
+  "tensions": [
+   "rythme : spectacle offensif contre match fermé",
+   "chances : le rythme du match est conteste (ouverture contre fermeture)",
+   "constellation : le rythme du match est conteste (ouverture contre fermeture)",
+   "forme : le rythme du match est conteste (ouverture contre fermeture)",
+   "radar : signaux contradictoires entre les deux camps"
+  ],
+  "drivers": [
+   {
+    "source": "Tendances",
+    "statement": "Les deux attaques produisent 3,0 buts par match en cumule recent.",
+    "evidence": "BTTS 3/5 et 3/5 · +2,5 4/5 et 1/5",
+    "confidence": 0.58,
+    "strength": 0.197
+   },
+   {
+    "source": "Trajectoire",
+    "statement": "La trajectoire xGD de Lille monte (+0,52 sur la periode).",
+    "evidence": "Dernier croisement reel/attendu : 2026-10-13",
+    "confidence": 0.58,
+    "strength": 0.196
+   },
+   {
+    "source": "Profil de chances",
+    "statement": "Rennes a des occasions de meilleure qualite que Lille (0,149 vs 0,120 xG/tir).",
+    "evidence": "Finition 5 : +0,19 vs -2,55",
+    "confidence": 0.58,
+    "strength": 0.186
+   },
+   {
+    "source": "Profil de chances",
+    "statement": "Rennes cree plus de volume que Lille sur les 5 derniers (15,8 vs 12,6 tirs/match).",
+    "evidence": "xG/tir : 0,149 vs 0,120",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Carte des attaques",
+    "statement": "Les deux blocs promettent un total eleve (3,83 buts attendus).",
+    "evidence": "2,36 xG / 1,23 xGA pour Rennes · 1,51 xG / 2,57 xGA pour Lille",
+    "confidence": 0.6,
+    "strength": 0.168
+   },
+   {
+    "source": "Carte des attaques",
+    "statement": "Rennes cree 2,36 xG quand Lille concede 1,23 : le croisement attaque/defense penche a domicile.",
+    "evidence": "xG 5 : 2,36 vs 1,51 · xGA 5 : 2,57 vs 1,23",
+    "confidence": 0.62,
+    "strength": 0.149
+   },
+   {
+    "source": "Tendances",
+    "statement": "Les deux equipes savent verrouiller : 4 clean sheets sur les 5 derniers matchs cumules.",
+    "evidence": "Buts encaisses sur 5 : 2,57 et 1,23",
+    "confidence": 0.5,
+    "strength": 0.12
+   },
+   {
+    "source": "Trajectoire",
+    "statement": "Lille est en retard sur son jeu : -0,48 buts de moins que les xG sur la periode.",
+    "evidence": "Points reels +1,60 vs attendus +1,61 sur 5",
+    "confidence": 0.58,
+    "strength": 0.116
+   }
+  ],
+  "shapes": {
+   "open": 61,
+   "closed": 58,
+   "ctrl_h": 53,
+   "ctrl_a": 51,
+   "press_h": 50,
+   "press_a": 50,
+   "transition": 50,
+   "setpiece": 50,
+   "fatigue_h": 51,
+   "fatigue_a": 51,
+   "fragile_h": 51,
+   "fragile_a": 58,
+   "volatile": 79,
+   "momentum_h": 48,
+   "momentum_a": 58,
+   "finish_h": 55,
+   "finish_a": 50,
+   "pressure_h": 60,
+   "pressure_a": 52
+  }
+ },
+ "eng.1:401878758": {
+  "id": "eng.1:401878758",
+  "teams": [
+   "Leeds",
+   "Spurs"
+  ],
+  "text": "Le rideau se lève sur Leeds - Spurs. Pas une simple affiche : un film à deux visages, avec un favori qui n'a pas encore gagné la salle. Le dossier penche pour Spurs : 61% contre 17% pour Leeds, et 22% de nul. Le scénario le plus probable ? 0-1. Mais un film ne se résume jamais à sa dernière image. Premier acte : Leeds. 3 points sur cinq matchs, une forme qui parle (DNNDN). Sur le plan du jeu, Leeds crée 0,96 xG et concède 1,29. Le volume est de 11,7 tirs par match sur la saison, 11,4 sur les cinq derniers. La qualité suit : 0,106 puis 0,084 xG par tir. La finition, elle, raconte une autre histoire : -2,12 buts vs xG sur la saison, -2,81 sur les cinq derniers. Deuxième acte : Spurs. 10 points sur cinq matchs (VVVND). Spurs crée 1,65 xG et concède 0,68. Le volume est de 16,4 tirs par match sur la saison, 19,4 sur les cinq derniers, pour une qualité de 0,079 puis 0,085 xG par tir. La finition est de -1,63 buts vs xG sur la saison, +1,74 sur les cinq derniers. Les trajectoires se croisent. La trajectoire xGD de Spurs monte (+1,79 sur la période). Le differentiel de buts sur 5 matchs est de -0,60 pour Leeds et +1,00 pour Spurs. Spurs crée plus de volume que Leeds sur les 5 derniers (19,4 vs 11,4 tirs/match). Spurs crée 1,65 xG quand Leeds concède 1,29 : le croisement attaque/défense penche a l'exterieur. Les failles du scénario : Le signal de forme oppose Spurs (Solide) a Leeds (Stable). Leeds est en retard sur son jeu : -0,28 buts de moins que les xG sur la période. chances : le rythme du match est conteste (ouverture contre fermeture) trajectoire : signaux contradictoires entre les deux camps. Le décor : Leeds est 12e avec 11 points, Spurs est 9e avec 12 points; le repos donne 8 jours a Leeds et 8 jours a Spurs. Les radars dessinent deux profils : Leeds affiche 8 en attaque et 58 en défense, Spurs 86 et 97. Les clés à surveiller : le bloc peut se refermer (58/100 de fermeture). Et si le scénario basculait ? Si Leeds convertit ses occasions récentes, la salle peut exploser. Si Spurs impose son jeu, le film change de camp. La volatilité de 52/100 dit assez : rien n'est plié. Le film a plusieurs fins possibles. Si Leeds impose son rythme, Spurs devra courir après le ballon et le scénario peut basculer. Si Spurs trouve la faille en premier, la salle change de camp. Le premier but ne décide pas tout, mais il change la lumière. Le dossier final penche pour Spurs à 61%, avec une volatilité de 52/100. Le scénario le plus probable reste 0-1, mais le premier but peut changer le genre du match. Qui tiendra le premier rôle quand le rideau se lèvera ?",
+  "words": 497,
+  "source": "draft",
+  "model": "draft-only",
+  "final": {
+   "h": 17,
+   "d": 22,
+   "a": 61
+  },
+  "confidence": 0.76,
+  "volatility": 52,
+  "storylines": [
+   "match fermé",
+   "bloc fermé",
+   "dynamique domicile",
+   "pression extérieur"
+  ],
+  "tensions": [
+   "chances : le rythme du match est conteste (ouverture contre fermeture)",
+   "trajectoire : signaux contradictoires entre les deux camps",
+   "radar : le rythme du match est conteste (ouverture contre fermeture)"
+  ],
+  "drivers": [
+   {
+    "source": "Trajectoire",
+    "statement": "La trajectoire xGD de Spurs monte (+1,79 sur la periode).",
+    "evidence": "Dernier croisement reel/attendu : 2026-09-19",
+    "confidence": 0.58,
+    "strength": 0.675
+   },
+   {
+    "source": "Tendances",
+    "statement": "Le differentiel de buts sur 5 matchs est de -0,60 pour Leeds et +1,00 pour Spurs.",
+    "evidence": "xGD 5 : -0,32 · +0,97",
+    "confidence": 0.6,
+    "strength": 0.376
+   },
+   {
+    "source": "Tendances",
+    "statement": "Leeds prend 3 points sur ses 5 derniers matchs, Spurs 10.",
+    "evidence": "Leeds : 0V-3N-2D · Spurs : 3V-1N-1D",
+    "confidence": 0.72,
+    "strength": 0.302
+   },
+   {
+    "source": "Trajectoire",
+    "statement": "La trajectoire xGD de Leeds decroche (-0,58 sur la periode).",
+    "evidence": "Dernier croisement reel/attendu : 2026-10-31",
+    "confidence": 0.58,
+    "strength": 0.219
+   },
+   {
+    "source": "Profil de chances",
+    "statement": "Spurs cree plus de volume que Leeds sur les 5 derniers (19,4 vs 11,4 tirs/match).",
+    "evidence": "xG/tir : 0,085 vs 0,084",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Carte des attaques",
+    "statement": "Spurs cree 1,65 xG quand Leeds concede 1,29 : le croisement attaque/defense penche a l'exterieur.",
+    "evidence": "xG 5 : 1,65 vs 0,96 · xGA 5 : 0,68 vs 1,29",
+    "confidence": 0.62,
+    "strength": 0.149
+   },
+   {
+    "source": "Tendances",
+    "statement": "Le signal de forme oppose Spurs (Solide) a Leeds (Stable).",
+    "evidence": "Phase en cours : Neutre / Solide",
+    "confidence": 0.48,
+    "strength": 0.144
+   },
+   {
+    "source": "Profil de chances",
+    "statement": "Spurs finit au-dessus de l'attendu sur les 5 derniers (+1,74 buts vs xG).",
+    "evidence": "Saison : -1,63",
+    "confidence": 0.52,
+    "strength": 0.135
+   }
+  ],
+  "shapes": {
+   "open": 50,
+   "closed": 58,
+   "ctrl_h": 51,
+   "ctrl_a": 53,
+   "press_h": 50,
+   "press_a": 50,
+   "transition": 50,
+   "setpiece": 50,
+   "fatigue_h": 50,
+   "fatigue_a": 50,
+   "fragile_h": 58,
+   "fragile_a": 53,
+   "volatile": 70,
+   "momentum_h": 48,
+   "momentum_a": 80,
+   "finish_h": 50,
+   "finish_a": 54,
+   "pressure_h": 50,
+   "pressure_a": 60
+  }
+ },
+ "eng.1:401878760": {
+  "id": "eng.1:401878760",
+  "teams": [
+   "Arsenal",
+   "Hull"
+  ],
+  "text": "Le rideau se lève sur Arsenal - Hull. Pas une simple affiche : un film à deux visages, avec un favori qui n'a pas encore gagné la salle. Le dossier penche pour Arsenal : 59% contre 19% pour Hull, et 22% de nul. Le scénario le plus probable ? 1-0. Mais un film ne se résume jamais à sa dernière image. Premier acte : Arsenal. 12 points sur cinq matchs, une forme qui parle (VVVVD). Sur le plan du jeu, Arsenal crée 1,60 xG et concède 0,90. Le volume est de 13,0 tirs par match sur la saison, 12,6 sur les cinq derniers. La qualité suit : 0,127 puis 0,127 xG par tir. La finition, elle, raconte une autre histoire : -0,88 buts vs xG sur la saison, -2,02 sur les cinq derniers. Deuxième acte : Hull. 3 points sur cinq matchs (NNDND). Hull crée 1,09 xG et concède 1,46. Le volume est de 10,7 tirs par match sur la saison, 11,4 sur les cinq derniers, pour une qualité de 0,095 puis 0,095 xG par tir. La finition est de +1,88 buts vs xG sur la saison, +0,57 sur les cinq derniers. Les trajectoires se croisent. Arsenal prend 12 points sur ses 5 derniers matchs, Hull 3. Les deux attaques produisent 2,8 buts par match en cumulé récent. Arsenal a des occasions de meilleure qualité que Hull (0,127 vs 0,095 xG/tir). L'attaque de Arsenal a 34 percentiles d'avance sur la défense de Hull. Les failles du scénario : Arsenal est a 3.00 pt/match a domicile, Hull a 0.83 pt/match a l'exterieur. Arsenal surperforme sur les 5 derniers (+0,58 pt/match de plus que son jeu). chances : le rythme du match est conteste (ouverture contre fermeture) radar : le rythme du match est conteste (ouverture contre fermeture). Le décor : Arsenal est 1e avec 24 points, Hull est 11e avec 11 points; le repos donne 4 jours a Arsenal et 8 jours a Hull. Les radars dessinent deux profils : Arsenal affiche 81 en attaque et 92 en défense, Hull 14 et 47. Les clés à surveiller : le match a une pente offensive (55/100), le bloc peut se refermer (55/100 de fermeture), Arsenal peut confisquer le contrôle (60/100), la finition de Arsenal peut faire la différence (55/100). Et si le scénario basculait ? Si Arsenal convertit ses occasions récentes, la salle peut exploser. Si Hull impose son jeu, le film change de camp. La volatilité de 54/100 dit assez : rien n'est plié. Le film a plusieurs fins possibles. Si Arsenal impose son rythme, Hull devra courir après le ballon et le scénario peut basculer. Si Hull trouve la faille en premier, la salle change de camp. Le premier but ne décide pas tout, mais il change la lumière. Le dossier final penche pour Arsenal à 59%, avec une volatilité de 54/100. Le scénario le plus probable reste 1-0, mais le premier but peut changer le genre du match. Qui tiendra le premier rôle quand le rideau se lèvera ?",
+  "words": 516,
+  "source": "draft",
+  "model": "draft-only",
+  "final": {
+   "h": 59,
+   "d": 22,
+   "a": 19
+  },
+  "confidence": 0.76,
+  "volatility": 54,
+  "storylines": [
+   "match fermé",
+   "contrôle domicile",
+   "fragilité domicile",
+   "bloc fermé"
+  ],
+  "tensions": [
+   "chances : le rythme du match est conteste (ouverture contre fermeture)",
+   "radar : le rythme du match est conteste (ouverture contre fermeture)"
+  ],
+  "drivers": [
+   {
+    "source": "Tendances",
+    "statement": "Arsenal prend 12 points sur ses 5 derniers matchs, Hull 3.",
+    "evidence": "Arsenal : 4V-0N-1D · Hull : 0V-3N-2D",
+    "confidence": 0.72,
+    "strength": 0.389
+   },
+   {
+    "source": "Tendances",
+    "statement": "Les deux attaques produisent 2,8 buts par match en cumule recent.",
+    "evidence": "BTTS 3/5 et 4/5 · +2,5 2/5 et 3/5",
+    "confidence": 0.58,
+    "strength": 0.197
+   },
+   {
+    "source": "Tendances",
+    "statement": "Arsenal est a 3.00 pt/match a domicile, Hull a 0.83 pt/match a l'exterieur.",
+    "evidence": "Domicile Arsenal : 2,05 xG / 0,46 xGA · Exterieur Hull : 0,96 xG / 1,25 xGA",
+    "confidence": 0.5,
+    "strength": 0.195
+   },
+   {
+    "source": "Profil de chances",
+    "statement": "Arsenal a des occasions de meilleure qualite que Hull (0,127 vs 0,095 xG/tir).",
+    "evidence": "Finition 5 : -2,02 vs +0,57",
+    "confidence": 0.58,
+    "strength": 0.186
+   },
+   {
+    "source": "Table meritee",
+    "statement": "Arsenal surperforme sur les 5 derniers (+0,58 pt/match de plus que son jeu).",
+    "evidence": "Points 5 : +2,40 vs attendus +1,82",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Tendances",
+    "statement": "Le signal de forme oppose Arsenal (Solide) a Hull (Tendance négative).",
+    "evidence": "Phase en cours : Solide / Jeu faible",
+    "confidence": 0.48,
+    "strength": 0.144
+   },
+   {
+    "source": "Table meritee",
+    "statement": "Hull merite mieux sur les 5 derniers (-0,48 pt/match de retard sur son jeu).",
+    "evidence": "Points 5 : +0,60 vs attendus +1,08",
+    "confidence": 0.58,
+    "strength": 0.104
+   },
+   {
+    "source": "Tendances",
+    "statement": "Le differentiel de buts sur 5 matchs est de +0,80 pour Arsenal et -0,40 pour Hull.",
+    "evidence": "xGD 5 : +0,70 · -0,37",
+    "confidence": 0.6,
+    "strength": 0.103
+   }
+  ],
+  "shapes": {
+   "open": 55,
+   "closed": 55,
+   "ctrl_h": 60,
+   "ctrl_a": 50,
+   "press_h": 50,
+   "press_a": 50,
+   "transition": 50,
+   "setpiece": 50,
+   "fatigue_h": 53,
+   "fatigue_a": 50,
+   "fragile_h": 59,
+   "fragile_a": 60,
+   "volatile": 73,
+   "momentum_h": 67,
+   "momentum_a": 51,
+   "finish_h": 55,
+   "finish_a": 50,
+   "pressure_h": 52,
+   "pressure_a": 50
+  }
+ },
+ "eng.1:401878757": {
+  "id": "eng.1:401878757",
+  "teams": [
+   "Nottm Forest",
+   "Man City"
+  ],
+  "text": "Le rideau se lève sur Nottm Forest - Man City. Pas une simple affiche : un film à deux visages, avec un favori qui n'a pas encore gagné la salle. Le dossier penche pour Man City : 45% contre 35% pour Nottm Forest, et 20% de nul. Le scénario le plus probable ? 1-1. Mais un film ne se résume jamais à sa dernière image. Premier acte : Nottm Forest. 1 points sur cinq matchs, une forme qui parle (DNDDD). Sur le plan du jeu, Nottm Forest crée 1,70 xG et concède 1,03. Le volume est de 16,9 tirs par match sur la saison, 18,8 sur les cinq derniers. La qualité suit : 0,097 puis 0,091 xG par tir. La finition, elle, raconte une autre histoire : -8,67 buts vs xG sur la saison, -6,51 sur les cinq derniers. Deuxième acte : Man City. 9 points sur cinq matchs (DDVVV). Man City crée 2,17 xG et concède 1,56. Le volume est de 15,3 tirs par match sur la saison, 17,2 sur les cinq derniers, pour une qualité de 0,135 puis 0,126 xG par tir. La finition est de +1,37 buts vs xG sur la saison, +1,16 sur les cinq derniers. Les trajectoires se croisent. Nottm Forest prend 1 points sur ses 5 derniers matchs, Man City 9. Nottm Forest est a 0.20 pt/match a domicile, Man City a 2.50 pt/match a l'exterieur. Man City a des occasions de meilleure qualité que Nottm Forest (0,126 vs 0,091 xG/tir). Les deux blocs promettent un total élevé (3,23 buts attendus). Les failles du scénario : Nottm Forest est en retard sur son jeu : -1,87 buts de moins que les xG sur la période. Man City est en retard sur son jeu : -1,81 buts de moins que les xG sur la période. rythme : spectacle offensif contre match fermé trajectoire : signaux contradictoires entre les deux camps. Le décor : Nottm Forest est 19e avec 6 points, Man City est 2e avec 21 points; le repos donne 8 jours a Nottm Forest et 4 jours a Man City. Les radars dessinent deux profils : Nottm Forest affiche 92 en attaque et 86 en défense, Man City 97 et 31. Les clés à surveiller : le bloc peut se refermer (59/100 de fermeture), Nottm Forest peut confisquer le contrôle (56/100), Man City peut confisquer le contrôle (57/100), la finition de Man City peut faire la différence (59/100). Et si le scénario basculait ? Si Nottm Forest convertit ses occasions récentes, la salle peut exploser. Si Man City impose son jeu, le film change de camp. La volatilité de 65/100 dit assez : rien n'est plié. Le film a plusieurs fins possibles. Si Nottm Forest impose son rythme, Man City devra courir après le ballon et le scénario peut basculer. Si Man City trouve la faille en premier, la salle change de camp. Le premier but ne décide pas tout, mais il change la lumière. Le dossier final penche pour Man City à 45%, avec une volatilité de 65/100. Le scénario le plus probable reste 1-1, mais le premier but peut changer le genre du match. Qui tiendra le premier rôle quand le rideau se lèvera ?",
+  "words": 547,
+  "source": "draft",
+  "model": "draft-only",
+  "final": {
+   "h": 35,
+   "d": 20,
+   "a": 45
+  },
+  "confidence": 0.8,
+  "volatility": 65,
+  "storylines": [
+   "match fermé",
+   "bloc fermé",
+   "dynamique extérieur",
+   "dynamique domicile"
+  ],
+  "tensions": [
+   "rythme : spectacle offensif contre match fermé",
+   "trajectoire : signaux contradictoires entre les deux camps",
+   "constellation : signaux contradictoires entre les deux camps",
+   "chances : le rythme du match est conteste (ouverture contre fermeture)"
+  ],
+  "drivers": [
+   {
+    "source": "Tendances",
+    "statement": "Nottm Forest prend 1 points sur ses 5 derniers matchs, Man City 9.",
+    "evidence": "Nottm Forest : 0V-1N-4D · Man City : 3V-0N-2D",
+    "confidence": 0.72,
+    "strength": 0.346
+   },
+   {
+    "source": "Profil de chances",
+    "statement": "Man City a des occasions de meilleure qualite que Nottm Forest (0,126 vs 0,091 xG/tir).",
+    "evidence": "Finition 5 : +1,16 vs -6,51",
+    "confidence": 0.58,
+    "strength": 0.186
+   },
+   {
+    "source": "Tendances",
+    "statement": "Nottm Forest est a 0.20 pt/match a domicile, Man City a 2.50 pt/match a l'exterieur.",
+    "evidence": "Domicile Nottm Forest : 0,90 xG / 0,84 xGA · Exterieur Man City : 1,54 xG / 0,80 xGA",
+    "confidence": 0.5,
+    "strength": 0.184
+   },
+   {
+    "source": "Constellation",
+    "statement": "Nottm Forest domine les xG dans 6 de ses 10 derniers matchs.",
+    "evidence": "xG 5 : 1,70 · xGA 5 : 1,03",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Constellation",
+    "statement": "Man City domine les xG dans 4 de ses 10 derniers matchs.",
+    "evidence": "xG 5 : 2,17 · xGA 5 : 1,56",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Carte des attaques",
+    "statement": "Les deux blocs promettent un total eleve (3,23 buts attendus).",
+    "evidence": "1,70 xG / 1,56 xGA pour Nottm Forest · 2,17 xG / 1,03 xGA pour Man City",
+    "confidence": 0.6,
+    "strength": 0.168
+   },
+   {
+    "source": "Tendances",
+    "statement": "Le rythme cumule des deux equipes reste bas (1,6 buts par match).",
+    "evidence": "clean sheets : 0 et 0 sur 5",
+    "confidence": 0.55,
+    "strength": 0.165
+   },
+   {
+    "source": "Carte des attaques",
+    "statement": "Man City cree 2,17 xG quand Nottm Forest concede 1,03 : le croisement attaque/defense penche a l'exterieur.",
+    "evidence": "xG 5 : 2,17 vs 1,70 · xGA 5 : 1,56 vs 1,03",
+    "confidence": 0.62,
+    "strength": 0.149
+   }
+  ],
+  "shapes": {
+   "open": 54,
+   "closed": 59,
+   "ctrl_h": 56,
+   "ctrl_a": 57,
+   "press_h": 50,
+   "press_a": 50,
+   "transition": 50,
+   "setpiece": 50,
+   "fatigue_h": 50,
+   "fatigue_a": 53,
+   "fragile_h": 61,
+   "fragile_a": 55,
+   "volatile": 79,
+   "momentum_h": 42,
+   "momentum_a": 51,
+   "finish_h": 50,
+   "finish_a": 59,
+   "pressure_h": 52,
+   "pressure_a": 53
+  }
+ },
+ "ger.1:401884740": {
+  "id": "ger.1:401884740",
+  "teams": [
+   "Mainz",
+   "Bayern"
+  ],
+  "text": "Le rideau se lève sur Mainz - Bayern. Pas une simple affiche : un film à deux visages, avec un favori qui n'a pas encore gagné la salle. Le dossier penche pour Bayern : 71% contre 16% pour Mainz, et 14% de nul. Le scénario le plus probable ? 1-2. Mais un film ne se résume jamais à sa dernière image. Premier acte : Mainz. 6 points sur cinq matchs, une forme qui parle (DDVDV). Sur le plan du jeu, Mainz crée 2,10 xG et concède 1,80. Le volume est de 16,8 tirs par match sur la saison, 15,6 sur les cinq derniers. La qualité suit : 0,124 puis 0,135 xG par tir. La finition, elle, raconte une autre histoire : +0,37 buts vs xG sur la saison, +0,50 sur les cinq derniers. Deuxième acte : Bayern. 11 points sur cinq matchs (NVVNV). Bayern crée 3,90 xG et concède 1,06. Le volume est de 23,3 tirs par match sur la saison, 24,4 sur les cinq derniers, pour une qualité de 0,152 puis 0,160 xG par tir. La finition est de -1,35 buts vs xG sur la saison, +0,48 sur les cinq derniers. Les trajectoires se croisent. Le differentiel de buts sur 5 matchs est de -1,20 pour Mainz et +1,80 pour Bayern. Mainz prend 6 points sur ses 5 derniers matchs, Bayern 11. Bayern a des occasions de meilleure qualité que Mainz (0,160 vs 0,135 xG/tir). Bayern crée plus de volume que Mainz sur les 5 derniers (24,4 vs 15,6 tirs/match). Les failles du scénario : Mainz est en retard sur son jeu : -1,50 buts de moins que les xG sur la période. Bayern est en retard sur son jeu : -1,04 buts de moins que les xG sur la période. trajectoire : signaux contradictoires entre les deux camps attaque : signaux contradictoires entre les deux camps. Le décor : Mainz est 9e avec 10 points, Bayern est 1e avec 18 points; le repos donne 9 jours a Mainz et 5 jours a Bayern. Les radars dessinent deux profils : Mainz affiche 74 en attaque et 50 en défense, Bayern 97 et 91. Les clés à surveiller : le match a une pente offensive (61/100), le bloc peut se refermer (55/100 de fermeture), Mainz peut confisquer le contrôle (55/100), Bayern peut confisquer le contrôle (57/100). Et si le scénario basculait ? Si Mainz convertit ses occasions récentes, la salle peut exploser. Si Bayern impose son jeu, le film change de camp. La volatilité de 44/100 dit assez : rien n'est plié. Le film a plusieurs fins possibles. Si Mainz impose son rythme, Bayern devra courir après le ballon et le scénario peut basculer. Si Bayern trouve la faille en premier, la salle change de camp. Le premier but ne décide pas tout, mais il change la lumière. Le dossier final penche pour Bayern à 71%, avec une volatilité de 44/100. Le scénario le plus probable reste 1-2, mais le premier but peut changer le genre du match. Qui tiendra le premier rôle quand le rideau se lèvera ?",
+  "words": 523,
+  "source": "draft",
+  "model": "draft-only",
+  "final": {
+   "h": 16,
+   "d": 14,
+   "a": 71
+  },
+  "confidence": 0.8,
+  "volatility": 44,
+  "storylines": [
+   "spectacle offensif",
+   "dynamique extérieur",
+   "jeu ouvert",
+   "dynamique domicile"
+  ],
+  "tensions": [
+   "trajectoire : signaux contradictoires entre les deux camps",
+   "attaque : signaux contradictoires entre les deux camps",
+   "merite : signaux contradictoires entre les deux camps",
+   "constellation : signaux contradictoires entre les deux camps",
+   "constellation : le rythme du match est conteste (ouverture contre fermeture)"
+  ],
+  "drivers": [
+   {
+    "source": "Tendances",
+    "statement": "Le differentiel de buts sur 5 matchs est de -1,20 pour Mainz et +1,80 pour Bayern.",
+    "evidence": "xGD 5 : +0,30 · +2,84",
+    "confidence": 0.6,
+    "strength": 0.244
+   },
+   {
+    "source": "Tendances",
+    "statement": "Mainz prend 6 points sur ses 5 derniers matchs, Bayern 11.",
+    "evidence": "Mainz : 2V-0N-3D · Bayern : 3V-2N-0D",
+    "confidence": 0.72,
+    "strength": 0.216
+   },
+   {
+    "source": "Tendances",
+    "statement": "Les deux attaques produisent 4,4 buts par match en cumule recent.",
+    "evidence": "BTTS 3/5 et 4/5 · +2,5 3/5 et 4/5",
+    "confidence": 0.58,
+    "strength": 0.197
+   },
+   {
+    "source": "Profil de chances",
+    "statement": "Bayern a des occasions de meilleure qualite que Mainz (0,160 vs 0,135 xG/tir).",
+    "evidence": "Finition 5 : +0,48 vs +0,50",
+    "confidence": 0.58,
+    "strength": 0.186
+   },
+   {
+    "source": "Profil de chances",
+    "statement": "Bayern cree plus de volume que Mainz sur les 5 derniers (24,4 vs 15,6 tirs/match).",
+    "evidence": "xG/tir : 0,160 vs 0,135",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Constellation",
+    "statement": "Mainz domine les xG dans 4 de ses 10 derniers matchs.",
+    "evidence": "xG 5 : 2,10 · xGA 5 : 1,80",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Constellation",
+    "statement": "Bayern domine les xG dans 6 de ses 10 derniers matchs.",
+    "evidence": "xG 5 : 3,90 · xGA 5 : 1,06",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Carte des attaques",
+    "statement": "Les deux blocs promettent un total eleve (4,43 buts attendus).",
+    "evidence": "2,10 xG / 1,06 xGA pour Mainz · 3,90 xG / 1,80 xGA pour Bayern",
+    "confidence": 0.6,
+    "strength": 0.168
+   }
+  ],
+  "shapes": {
+   "open": 61,
+   "closed": 55,
+   "ctrl_h": 55,
+   "ctrl_a": 57,
+   "press_h": 50,
+   "press_a": 50,
+   "transition": 50,
+   "setpiece": 50,
+   "fatigue_h": 51,
+   "fatigue_a": 53,
+   "fragile_h": 56,
+   "fragile_a": 56,
+   "volatile": 65,
+   "momentum_h": 48,
+   "momentum_a": 56,
+   "finish_h": 50,
+   "finish_a": 55,
+   "pressure_h": 53,
+   "pressure_a": 60
+  }
+ },
+ "ger.1:401884745": {
+  "id": "ger.1:401884745",
+  "teams": [
+   "Dortmund",
+   "Elversberg"
+  ],
+  "text": "Le rideau se lève sur Dortmund - Elversberg. Pas une simple affiche : un film à deux visages, avec un favori qui n'a pas encore gagné la salle. Le dossier penche pour Dortmund : 54% contre 23% pour Elversberg, et 22% de nul. Le scénario le plus probable ? 1-1. Mais un film ne se résume jamais à sa dernière image. Premier acte : Dortmund. 9 points sur cinq matchs, une forme qui parle (NVNNV). Sur le plan du jeu, Dortmund crée 1,41 xG et concède 1,63. Le volume est de 14,9 tirs par match sur la saison, 14,8 sur les cinq derniers. La qualité suit : 0,103 puis 0,096 xG par tir. La finition, elle, raconte une autre histoire : +1,72 buts vs xG sur la saison, -1,07 sur les cinq derniers. Deuxième acte : Elversberg. 7 points sur cinq matchs (VDVDN). Elversberg crée 1,35 xG et concède 2,02. Le volume est de 10,6 tirs par match sur la saison, 11,0 sur les cinq derniers, pour une qualité de 0,133 puis 0,123 xG par tir. La finition est de +4,72 buts vs xG sur la saison, +1,23 sur les cinq derniers. Les trajectoires se croisent. La trajectoire xGD de Dortmund decroche (-0,93 sur la période). Dortmund vit au-dessus de son jeu : +1,01 buts de plus que les xG sur la période. Elversberg a des occasions de meilleure qualité que Dortmund (0,123 vs 0,096 xG/tir). Dortmund crée plus de volume que Elversberg sur les 5 derniers (14,8 vs 11,0 tirs/match). Les failles du scénario : Dortmund vit au-dessus de son jeu : +1,01 buts de plus que les xG sur la période. Dortmund surperforme sur les 5 derniers (+0,33 pt/match de plus que son jeu). chances : signaux contradictoires entre les deux camps chances : le rythme du match est conteste (ouverture contre fermeture). Le décor : Dortmund est 2e avec 18 points, Elversberg est 7e avec 13 points; le repos donne 4 jours a Dortmund et 9 jours a Elversberg. Les radars dessinent deux profils : Dortmund affiche 32 en attaque et 79 en défense, Elversberg 26 et 21. Les clés à surveiller : le match a une pente offensive (58/100), le bloc peut se refermer (55/100 de fermeture), Dortmund peut confisquer le contrôle (60/100), la finition de Elversberg peut faire la différence (59/100). Et si le scénario basculait ? Si Dortmund convertit ses occasions récentes, la salle peut exploser. Si Elversberg impose son jeu, le film change de camp. La volatilité de 59/100 dit assez : rien n'est plié. Le film a plusieurs fins possibles. Si Dortmund impose son rythme, Elversberg devra courir après le ballon et le scénario peut basculer. Si Elversberg trouve la faille en premier, la salle change de camp. Le premier but ne décide pas tout, mais il change la lumière. Le dossier final penche pour Dortmund à 54%, avec une volatilité de 59/100. Le scénario le plus probable reste 1-1, mais le premier but peut changer le genre du match. Qui tiendra le premier rôle quand le rideau se lèvera ?",
+  "words": 524,
+  "source": "draft",
+  "model": "draft-only",
+  "final": {
+   "h": 54,
+   "d": 22,
+   "a": 23
+  },
+  "confidence": 0.76,
+  "volatility": 59,
+  "storylines": [
+   "contrôle domicile",
+   "fragilité domicile",
+   "match fermé",
+   "dynamique domicile"
+  ],
+  "tensions": [
+   "chances : signaux contradictoires entre les deux camps",
+   "chances : le rythme du match est conteste (ouverture contre fermeture)"
+  ],
+  "drivers": [
+   {
+    "source": "Trajectoire",
+    "statement": "La trajectoire xGD de Dortmund decroche (-0,93 sur la periode).",
+    "evidence": "Dernier croisement reel/attendu : 2026-10-31",
+    "confidence": 0.58,
+    "strength": 0.351
+   },
+   {
+    "source": "Trajectoire",
+    "statement": "Dortmund vit au-dessus de son jeu : +1,01 buts de plus que les xG sur la periode.",
+    "evidence": "Points reels +1,80 vs attendus +1,47 sur 5",
+    "confidence": 0.6,
+    "strength": 0.204
+   },
+   {
+    "source": "Tendances",
+    "statement": "Les deux attaques produisent 3,6 buts par match en cumule recent.",
+    "evidence": "BTTS 4/5 et 2/5 · +2,5 4/5 et 3/5",
+    "confidence": 0.58,
+    "strength": 0.197
+   },
+   {
+    "source": "Profil de chances",
+    "statement": "Elversberg a des occasions de meilleure qualite que Dortmund (0,123 vs 0,096 xG/tir).",
+    "evidence": "Finition 5 : +1,23 vs -1,07",
+    "confidence": 0.58,
+    "strength": 0.186
+   },
+   {
+    "source": "Profil de chances",
+    "statement": "Dortmund cree plus de volume que Elversberg sur les 5 derniers (14,8 vs 11,0 tirs/match).",
+    "evidence": "xG/tir : 0,096 vs 0,123",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Table meritee",
+    "statement": "Dortmund surperforme sur les 5 derniers (+0,33 pt/match de plus que son jeu).",
+    "evidence": "Points 5 : +1,80 vs attendus +1,47",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Table meritee",
+    "statement": "Elversberg surperforme sur les 5 derniers (+0,45 pt/match de plus que son jeu).",
+    "evidence": "Points 5 : +1,40 vs attendus +0,95",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Constellation",
+    "statement": "Dortmund domine les xG dans 4 de ses 10 derniers matchs.",
+    "evidence": "xG 5 : 1,41 · xGA 5 : 1,63",
+    "confidence": 0.58,
+    "strength": 0.174
+   }
+  ],
+  "shapes": {
+   "open": 58,
+   "closed": 55,
+   "ctrl_h": 60,
+   "ctrl_a": 50,
+   "press_h": 50,
+   "press_a": 50,
+   "transition": 50,
+   "setpiece": 50,
+   "fatigue_h": 53,
+   "fatigue_a": 51,
+   "fragile_h": 64,
+   "fragile_a": 68,
+   "volatile": 80,
+   "momentum_h": 67,
+   "momentum_a": 50,
+   "finish_h": 50,
+   "finish_a": 59,
+   "pressure_h": 55,
+   "pressure_a": 50
+  }
+ },
+ "ita.1:401874810": {
+  "id": "ita.1:401874810",
+  "teams": [
+   "Napoli",
+   "Lazio"
+  ],
+  "text": "Le rideau se lève sur Napoli - Lazio. Pas une simple affiche : un film à deux visages, avec un favori qui n'a pas encore gagné la salle. Le dossier penche pour Napoli : 40% contre 40% pour Lazio, et 20% de nul. Le scénario le plus probable ? 1-1. Mais un film ne se résume jamais à sa dernière image. Premier acte : Napoli. 7 points sur cinq matchs, une forme qui parle (DVNDV). Sur le plan du jeu, Napoli crée 2,04 xG et concède 1,16. Le volume est de 15,6 tirs par match sur la saison, 17,4 sur les cinq derniers. La qualité suit : 0,111 puis 0,117 xG par tir. La finition, elle, raconte une autre histoire : -0,37 buts vs xG sur la saison, -0,22 sur les cinq derniers. Deuxième acte : Lazio. 15 points sur cinq matchs (VVVVV). Lazio crée 1,75 xG et concède 1,01. Le volume est de 13,8 tirs par match sur la saison, 14,8 sur les cinq derniers, pour une qualité de 0,119 puis 0,118 xG par tir. La finition est de +7,58 buts vs xG sur la saison, +7,26 sur les cinq derniers. Les trajectoires se croisent. Napoli prend 7 points sur ses 5 derniers matchs, Lazio 15. Lazio vit au-dessus de son jeu : +1,47 buts de plus que les xG sur la période. Napoli crée plus de volume que Lazio sur les 5 derniers (17,4 vs 14,8 tirs/match). Les deux blocs promettent un total élevé (2,98 buts attendus). Les failles du scénario : Lazio vit au-dessus de son jeu : +1,47 buts de plus que les xG sur la période. Lazio surperforme sur les 5 derniers (+1,27 pt/match de plus que son jeu). issue du match : avantage domicile contre avantage extérieur attaque : signaux contradictoires entre les deux camps. Le décor : Napoli est 8e avec 14 points, Lazio est 1e avec 28 points; le repos donne 4 jours a Napoli et 7 jours a Lazio. Les radars dessinent deux profils : Napoli affiche 87 en attaque et 76 en défense, Lazio 55 et 82. Les clés à surveiller : le match a une pente offensive (58/100), Napoli peut confisquer le contrôle (56/100), Lazio peut confisquer le contrôle (56/100). Et si le scénario basculait ? Si Napoli convertit ses occasions récentes, la salle peut exploser. Si Lazio impose son jeu, le film change de camp. La volatilité de 70/100 dit assez : rien n'est plié. Le film a plusieurs fins possibles. Si Napoli impose son rythme, Lazio devra courir après le ballon et le scénario peut basculer. Si Lazio trouve la faille en premier, la salle change de camp. Le premier but ne décide pas tout, mais il change la lumière. Le dossier final penche pour Napoli à 40%, avec une volatilité de 70/100. Le scénario le plus probable reste 1-1, mais le premier but peut changer le genre du match. Qui tiendra le premier rôle quand le rideau se lèvera ?",
+  "words": 505,
+  "source": "draft",
+  "model": "draft-only",
+  "final": {
+   "h": 40,
+   "d": 20,
+   "a": 40
+  },
+  "confidence": 0.76,
+  "volatility": 70,
+  "storylines": [
+   "spectacle offensif",
+   "fragilité extérieur",
+   "dynamique domicile",
+   "dynamique extérieur"
+  ],
+  "tensions": [
+   "issue du match : avantage domicile contre avantage extérieur",
+   "attaque : signaux contradictoires entre les deux camps",
+   "chances : signaux contradictoires entre les deux camps",
+   "constellation : signaux contradictoires entre les deux camps"
+  ],
+  "drivers": [
+   {
+    "source": "Tendances",
+    "statement": "Napoli prend 7 points sur ses 5 derniers matchs, Lazio 15.",
+    "evidence": "Napoli : 2V-1N-2D · Lazio : 5V-0N-0D",
+    "confidence": 0.72,
+    "strength": 0.346
+   },
+   {
+    "source": "Trajectoire",
+    "statement": "Lazio vit au-dessus de son jeu : +1,47 buts de plus que les xG sur la periode.",
+    "evidence": "Points reels +3,00 vs attendus +1,73 sur 5",
+    "confidence": 0.6,
+    "strength": 0.204
+   },
+   {
+    "source": "Tendances",
+    "statement": "Les deux attaques produisent 5,6 buts par match en cumule recent.",
+    "evidence": "BTTS 4/5 et 4/5 · +2,5 4/5 et 5/5",
+    "confidence": 0.58,
+    "strength": 0.197
+   },
+   {
+    "source": "Profil de chances",
+    "statement": "Napoli cree plus de volume que Lazio sur les 5 derniers (17,4 vs 14,8 tirs/match).",
+    "evidence": "xG/tir : 0,117 vs 0,118",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Table meritee",
+    "statement": "Lazio surperforme sur les 5 derniers (+1,27 pt/match de plus que son jeu).",
+    "evidence": "Points 5 : +3,00 vs attendus +1,73",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Constellation",
+    "statement": "Napoli domine les xG dans 5 de ses 10 derniers matchs.",
+    "evidence": "xG 5 : 2,04 · xGA 5 : 1,16",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Constellation",
+    "statement": "Lazio domine les xG dans 5 de ses 10 derniers matchs.",
+    "evidence": "xG 5 : 1,75 · xGA 5 : 1,01",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Trajectoire",
+    "statement": "La trajectoire xGD de Lazio monte (+0,45 sur la periode).",
+    "evidence": "Dernier croisement reel/attendu : 2026-09-19",
+    "confidence": 0.58,
+    "strength": 0.17
+   }
+  ],
+  "shapes": {
+   "open": 58,
+   "closed": 52,
+   "ctrl_h": 56,
+   "ctrl_a": 56,
+   "press_h": 50,
+   "press_a": 50,
+   "transition": 50,
+   "setpiece": 50,
+   "fatigue_h": 53,
+   "fatigue_a": 50,
+   "fragile_h": 61,
+   "fragile_a": 64,
+   "volatile": 85,
+   "momentum_h": 44,
+   "momentum_a": 63,
+   "finish_h": 50,
+   "finish_a": 54,
+   "pressure_h": 57,
+   "pressure_a": 53
+  }
+ },
+ "esp.1:401882808": {
+  "id": "esp.1:401882808",
+  "teams": [
+   "Valencia",
+   "Real Madrid"
+  ],
+  "text": "Le rideau se lève sur Valencia - Real Madrid. Pas une simple affiche : un film à deux visages, avec un favori qui n'a pas encore gagné la salle. Le dossier penche pour Real Madrid : 60% contre 19% pour Valencia, et 21% de nul. Le scénario le plus probable ? 1-1. Mais un film ne se résume jamais à sa dernière image. Premier acte : Valencia. 7 points sur cinq matchs, une forme qui parle (VDNDV). Sur le plan du jeu, Valencia crée 1,13 xG et concède 1,41. Le volume est de 10,2 tirs par match sur la saison, 12,4 sur les cinq derniers. La qualité suit : 0,088 puis 0,091 xG par tir. La finition, elle, raconte une autre histoire : -3,10 buts vs xG sur la saison, -0,64 sur les cinq derniers. Deuxième acte : Real Madrid. 12 points sur cinq matchs (VVVDV). Real Madrid crée 1,91 xG et concède 1,13. Le volume est de 16,0 tirs par match sur la saison, 12,8 sur les cinq derniers, pour une qualité de 0,148 puis 0,150 xG par tir. La finition est de -0,27 buts vs xG sur la saison, +1,43 sur les cinq derniers. Les trajectoires se croisent. La trajectoire xGD de Valencia monte (+0,70 sur la période). Valencia prend 7 points sur ses 5 derniers matchs, Real Madrid 12. Real Madrid a des occasions de meilleure qualité que Valencia (0,150 vs 0,091 xG/tir). Real Madrid crée 1,91 xG quand Valencia concède 1,41 : le croisement attaque/défense penche a l'exterieur. Les failles du scénario : Valencia vit au-dessus de son jeu : +0,28 buts de plus que les xG sur la période. Real Madrid vit au-dessus de son jeu : +1,02 buts de plus que les xG sur la période. forme : le rythme du match est conteste (ouverture contre fermeture). Le décor : Valencia est 19e avec 9 points, Real Madrid est 3e avec 27 points; le repos donne 7 jours a Valencia et 4 jours a Real Madrid. Les radars dessinent deux profils : Valencia affiche 41 en attaque et 50 en défense, Real Madrid 79 et 56. Les clés à surveiller : le match a une pente offensive (55/100), le bloc peut se refermer (58/100 de fermeture), Real Madrid peut confisquer le contrôle (57/100), la finition de Real Madrid peut faire la différence (59/100). Et si le scénario basculait ? Si Valencia convertit ses occasions récentes, la salle peut exploser. Si Real Madrid impose son jeu, le film change de camp. La volatilité de 56/100 dit assez : rien n'est plié. Le film a plusieurs fins possibles. Si Valencia impose son rythme, Real Madrid devra courir après le ballon et le scénario peut basculer. Si Real Madrid trouve la faille en premier, la salle change de camp. Le premier but ne décide pas tout, mais il change la lumière. Le dossier final penche pour Real Madrid à 60%, avec une volatilité de 56/100. Le scénario le plus probable reste 1-1, mais le premier but peut changer le genre du match. Qui tiendra le premier rôle quand le rideau se lèvera ?",
+  "words": 529,
+  "source": "draft",
+  "model": "draft-only",
+  "final": {
+   "h": 19,
+   "d": 21,
+   "a": 60
+  },
+  "confidence": 0.8,
+  "volatility": 56,
+  "storylines": [
+   "match fermé",
+   "bloc fermé",
+   "fragilité extérieur",
+   "fragilité domicile"
+  ],
+  "tensions": [
+   "forme : le rythme du match est conteste (ouverture contre fermeture)"
+  ],
+  "drivers": [
+   {
+    "source": "Trajectoire",
+    "statement": "La trajectoire xGD de Valencia monte (+0,70 sur la periode).",
+    "evidence": "Dernier croisement reel/attendu : aucun",
+    "confidence": 0.58,
+    "strength": 0.264
+   },
+   {
+    "source": "Tendances",
+    "statement": "Valencia prend 7 points sur ses 5 derniers matchs, Real Madrid 12.",
+    "evidence": "Valencia : 2V-1N-2D · Real Madrid : 4V-0N-1D",
+    "confidence": 0.72,
+    "strength": 0.216
+   },
+   {
+    "source": "Trajectoire",
+    "statement": "Valencia vit au-dessus de son jeu : +0,28 buts de plus que les xG sur la periode.",
+    "evidence": "Points reels +1,40 vs attendus +1,20 sur 5",
+    "confidence": 0.6,
+    "strength": 0.204
+   },
+   {
+    "source": "Trajectoire",
+    "statement": "Real Madrid vit au-dessus de son jeu : +1,02 buts de plus que les xG sur la periode.",
+    "evidence": "Points reels +2,40 vs attendus +1,82 sur 5",
+    "confidence": 0.6,
+    "strength": 0.204
+   },
+   {
+    "source": "Tendances",
+    "statement": "Les deux attaques produisent 4,4 buts par match en cumule recent.",
+    "evidence": "BTTS 2/5 et 5/5 · +2,5 2/5 et 5/5",
+    "confidence": 0.58,
+    "strength": 0.197
+   },
+   {
+    "source": "Profil de chances",
+    "statement": "Real Madrid a des occasions de meilleure qualite que Valencia (0,150 vs 0,091 xG/tir).",
+    "evidence": "Finition 5 : +1,43 vs -0,64",
+    "confidence": 0.58,
+    "strength": 0.186
+   },
+   {
+    "source": "Table meritee",
+    "statement": "Valencia surperforme sur les 5 derniers (+0,20 pt/match de plus que son jeu).",
+    "evidence": "Points 5 : +1,40 vs attendus +1,20",
+    "confidence": 0.58,
+    "strength": 0.174
+   },
+   {
+    "source": "Table meritee",
+    "statement": "Real Madrid surperforme sur les 5 derniers (+0,58 pt/match de plus que son jeu).",
+    "evidence": "Points 5 : +2,40 vs attendus +1,82",
+    "confidence": 0.58,
+    "strength": 0.174
+   }
+  ],
+  "shapes": {
+   "open": 55,
+   "closed": 58,
+   "ctrl_h": 50,
+   "ctrl_a": 57,
+   "press_h": 50,
+   "press_a": 50,
+   "transition": 50,
+   "setpiece": 50,
+   "fatigue_h": 50,
+   "fatigue_a": 53,
+   "fragile_h": 67,
+   "fragile_a": 62,
+   "volatile": 79,
+   "momentum_h": 55,
+   "momentum_a": 60,
+   "finish_h": 50,
+   "finish_a": 59,
+   "pressure_h": 50,
+   "pressure_a": 55
+  }
+ }
+}

@@ -1,0 +1,122 @@
+[
+ {
+  "slug": "tactics",
+  "title": "Tactique",
+  "focus": "formations, pressing, bloc, transitions, coups de pied arrêtés, territoire",
+  "checks": [
+   "Le texte décrit un plan de jeu identifiable, pas seulement des chiffres.",
+   "Il distingue pressing haut, bloc bas, contrôle et transitions.",
+   "Il relie les shapes (ouverture, fermeture, contrôle, pression) au récit.",
+   "Il ne confond pas possession et domination.",
+   "Il nomme les zones clés et les duels probables."
+  ]
+ },
+ {
+  "slug": "xg",
+  "title": "xG & data",
+  "focus": "xG, xGA, volume, qualité des tirs, finition, variance",
+  "checks": [
+   "Les xG/xGA sont utilisés pour raconter le jeu, pas jetés en vrac.",
+   "Le texte distingue volume de tirs et qualité des occasions.",
+   "La finition (buts vs xG) est expliquée sans surinterprétation.",
+   "Les probabilités sont présentées comme des probabilités.",
+   "Le texte évite de conclure d'un petit échantillon."
+  ]
+ },
+ {
+  "slug": "narrative",
+  "title": "Narration",
+  "focus": "accroche, tension, arcs, rythme, conclusion",
+  "checks": [
+   "La première phrase donne envie de lire.",
+   "Il y a une tension ou un paradoxe, pas un simple résumé.",
+   "Le texte a un début, un milieu et une fin.",
+   "Les paragraphes ont un rythme varié.",
+   "La dernière phrase laisse une question ou une image."
+  ]
+ },
+ {
+  "slug": "french",
+  "title": "Langue française",
+  "focus": "accents, grammaire, syntaxe, anglicismes, fluidité",
+  "checks": [
+   "Tous les accents et accords sont corrects.",
+   "Pas d'anglicismes inutiles.",
+   "Les phrases sont fluides et naturelles.",
+   "Le registre est cohérent.",
+   "Aucune faute de ponctuation ou de typographie."
+  ]
+ },
+ {
+  "slug": "facts",
+  "title": "Vérification factuelle",
+  "focus": "chiffres, dates, équipes, cohérence, absence d'invention",
+  "checks": [
+   "Chaque chiffre du texte vient du dossier.",
+   "Aucun score, joueur, date ou lieu inventé.",
+   "Les probabilités ne sont pas transformées en certitudes.",
+   "Les tendances ne sont pas exagérées.",
+   "Les noms d'équipes et de compétitions sont exacts."
+  ]
+ },
+ {
+  "slug": "odds",
+  "title": "Marché & cotes",
+  "focus": "probabilités implicites, écart modèle/marché, prudence",
+  "checks": [
+   "Le texte distingue le modèle et le marché.",
+   "Il explique l'écart sans donner de conseil de pari.",
+   "Il ne présente pas une cote comme une vérité.",
+   "Il rappelle que les probabilités ne sont pas des certitudes.",
+   "Il ne fait aucune promotion de pari."
+  ]
+ },
+ {
+  "slug": "fan",
+  "title": "Fan & enjeu",
+  "focus": "stakes, émotion, rivalité, contexte, envie de regarder",
+  "checks": [
+   "Le texte dit pourquoi ce match compte.",
+   "Il y a une émotion ou un enjeu humain.",
+   "Le contexte (stade, classement, série) est utilisé.",
+   "Le texte donne envie de regarder le match.",
+   "Il évite le jargon froid."
+  ]
+ },
+ {
+  "slug": "context",
+  "title": "Contexte football",
+  "focus": "H2H, repos, calendrier, stade, classement, blessures",
+  "checks": [
+   "Les confrontations passées sont utilisées si disponibles.",
+   "Le repos et le calendrier sont pris en compte.",
+   "Le stade et l'affluence sont mentionnés si pertinents.",
+   "Le classement replace le match dans la saison.",
+   "Le texte ne parle pas de derby si le dossier ne le dit pas."
+  ]
+ },
+ {
+  "slug": "model",
+  "title": "Méthodologie & calibration",
+  "focus": "confiance, couverture, volatilité, incertitude",
+  "checks": [
+   "La confiance de la matrice est expliquée.",
+   "La volatilité est reliée au récit.",
+   "Le texte distingue probabilité et prédiction.",
+   "Il ne surinterprète pas un signal isolé.",
+   "Il reste honnête sur les données manquantes."
+  ]
+ },
+ {
+  "slug": "clarity",
+  "title": "Clarté & accessibilité",
+  "focus": "phrases courtes, jargon expliqué, structure, compréhension en 2 secondes",
+  "checks": [
+   "Un lecteur non expert comprend l'idée principale.",
+   "Les phrases sont courtes.",
+   "Le jargon est expliqué ou évité.",
+   "Le texte est structuré en paragraphes courts.",
+   "Le titre ou la première phrase annonce clairement le match."
+  ]
+ }
+]

@@ -134,8 +134,15 @@ cd ~/.config/omalauncher/widgets/omalauncher-tasour-my-matches
 cp widget/my-match.optimized.owl ~/.config/omalauncher/widgets/20-my-matches.owl
 cp widget/prematch.owl          ~/.config/omalauncher/widgets/prematch.owl
 cp scripts/fd-sync.py scripts/fd-analysis.js scripts/fd-analysis.sh \
-  scripts/nat-crests.sh ~/.config/omalauncher/widgets/
+  scripts/nat-crests.sh scripts/fotmob_xg.py scripts/prematch-history.py \
+  scripts/prematch-preds.py scripts/prematch-synthesis.py \
+  ~/.config/omalauncher/widgets/
 ```
+
+Facultatif : `scripts/prematch-sota.py`, `scripts/prematch-backtest.py` et
+`scripts/sota_data.py` pour la recherche, `widget/my-matches-web.owl` pour
+l'app compagnon, et `research/prematch-synthesis-lab/` pour le laboratoire de
+synthèse des textes.
 
 Puis :
 

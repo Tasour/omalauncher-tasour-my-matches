@@ -1,0 +1,127 @@
+{
+ "iteration": 0,
+ "enabled": [],
+ "scores": {
+  "fra.1:401876405": {
+   "facts": 8,
+   "xg": 8,
+   "tactics": 2.0,
+   "context": 2.0,
+   "odds": 4,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 9.3
+  },
+  "fra.1:401876407": {
+   "facts": 8,
+   "xg": 8,
+   "tactics": 4.0,
+   "context": 2.0,
+   "odds": 4,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 8.95
+  },
+  "fra.1:401876406": {
+   "facts": 8,
+   "xg": 8,
+   "tactics": 2.0,
+   "context": 2.0,
+   "odds": 4,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 8.95
+  },
+  "eng.1:401878758": {
+   "facts": 8,
+   "xg": 8,
+   "tactics": 2.0,
+   "context": 2.0,
+   "odds": 4,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 8.95
+  },
+  "eng.1:401878760": {
+   "facts": 8,
+   "xg": 8,
+   "tactics": 4.0,
+   "context": 2.0,
+   "odds": 4,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 9.3
+  },
+  "eng.1:401878757": {
+   "facts": 8,
+   "xg": 8,
+   "tactics": 4.0,
+   "context": 2.0,
+   "odds": 4,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 9.3
+  },
+  "ger.1:401884740": {
+   "facts": 8,
+   "xg": 8,
+   "tactics": 4.0,
+   "context": 2.0,
+   "odds": 4,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 9.3
+  },
+  "ger.1:401884745": {
+   "facts": 8,
+   "xg": 8,
+   "tactics": 4.0,
+   "context": 2.0,
+   "odds": 4,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 8.95
+  },
+  "ita.1:401874810": {
+   "facts": 8,
+   "xg": 8,
+   "tactics": 4.0,
+   "context": 2.0,
+   "odds": 4,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 9.3
+  },
+  "esp.1:401882808": {
+   "facts": 8,
+   "xg": 8,
+   "tactics": 4.0,
+   "context": 2.0,
+   "odds": 4,
+   "model": 2.0,
+   "fan": 2.0,
+   "narrative": 8,
+   "french": 10,
+   "clarity": 8.95
+  }
+ },
+ "avg": 5.65
+}
