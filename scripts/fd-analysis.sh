@@ -5,5 +5,5 @@ if [ -z "$NODE" ]; then
     if [ -x "$n" ]; then NODE="$n"; break; fi
   done
 fi
-[ -x "$NODE" ] || exit 0
+[ -x "$NODE" ] || { printf 'fd-analysis: node introuvable\n' >&2; exit 127; }
 exec "$NODE" "$HOME/.config/omalauncher/widgets/fd-analysis.js"

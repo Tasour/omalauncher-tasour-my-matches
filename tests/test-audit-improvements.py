@@ -248,7 +248,9 @@ def main():
 
     # Football-Data xG source: script, cached source and app rendering.
     fd_analysis_path = ROOT / "scripts" / "fd-analysis.js"
+    installed_fd_analysis = Path.home() / ".config" / "omalauncher" / "widgets" / "fd-analysis.js"
     fd_analysis_text = fd_analysis_path.read_text(encoding="utf-8") if fd_analysis_path.exists() else ""
+    live_fd_analysis_text = installed_fd_analysis.read_bytes() if installed_fd_analysis.exists() else b""
     check("FD xG source", (ROOT / "scripts" / "fd-sync.py").exists()
           and "fd-sync.py" in fd_analysis_text
           and 'source fd = file("~/.cache/espn-fd.json") json' in app_text
@@ -259,6 +261,10 @@ def main():
           and "component Trajectory" in app_text and "component Radar" in app_text
           and "component AttackMap" in app_text and "anCur.lastCross" in app_text
           and "Understat" in app_text and "20 derniers matchs" in app_text)
+    check("FD live script in sync", installed_fd_analysis.exists()
+          and live_fd_analysis_text == fd_analysis_path.read_bytes()
+          and "JSON.parse" in fd_analysis_text
+          and fd_analysis_text.index("JSON.parse") < fd_analysis_text.index("writeFileSync"))
     # Pre-match page: related news and published line-ups only.
     check("Pre-match related news", "let heroNews=" in text and "S.newsTab" in text)
     check("Pre-match lineups wait", "let heroLineups=" in text and "S.inPrep" in text)

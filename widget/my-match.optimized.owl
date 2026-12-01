@@ -83,7 +83,7 @@ let gamesScript="""    set -o pipefail
       lg=$1
       d=$2
       tag=$(tagof "$lg")
-      r=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 --retry 1 --retry-delay 0 --retry-max-time 20 --retry-connrefused -fsm 15 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null) || return 1
+      r=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 1 --retry-delay 0 --retry-max-time 20 --retry-connrefused -fsm 25 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null) || return 1
       printf '%s' "$r" | jq -e 'type == "object" and (has("events") or has("leagues"))' >/dev/null 2>&1 || return 1
       printf '%s' "$r" | jq -c --arg lg "$lg" --arg tag "$tag" --arg want "$WANT" --arg wantid "$WANTID" --arg wantnotid "$WANTNOTID" '($want | split(",") | map(select(. != ""))) as $wl | ($wantid | split(",") | map(select(. != ""))) as $wlid | ($wantnotid | split(",") | map(select(. != ""))) as $wln | def dec: ((tostring) | if startswith("+") then .[1:] else . end | (try tonumber catch null)) as $n | if $n == null or $n == 0 then null elif $n > 0 then 1 + ($n / 100) else 1 + (100 / (0 - $n)) end; def O: ([.odds[]? | select(. != null and .moneyline != null)][0]) as $o | if $o == null then null else {h: (($o.moneyline.home.close.odds // $o.moneyline.home.open.odds // $o.homeTeamOdds.moneyLine // null) | dec), d: (($o.moneyline.draw.close.odds // $o.moneyline.draw.open.odds // $o.drawOdds.moneyLine // null) | dec), a: (($o.moneyline.away.close.odds // $o.moneyline.away.open.odds // $o.awayTeamOdds.moneyLine // null) | dec), ho: (($o.moneyline.home.open.odds // null) | dec), do: (($o.moneyline.draw.open.odds // null) | dec), ao: (($o.moneyline.away.open.odds // null) | dec), tot: (($o.total.over.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tov: ($o.total.over.close.odds | dec), tun: (($o.total.under.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tuv: ($o.total.under.close.odds | dec), sph: (($o.pointSpread.home.close.line // "") | (try tonumber catch null)), sphv: ($o.pointSpread.home.close.odds | dec), spa: (($o.pointSpread.away.close.line // "") | (try tonumber catch null)), spav: ($o.pointSpread.away.close.odds | dec)} end; def T: {abbr: .team.abbreviation, name: (if .team.abbreviation == "LYON" then "Olympique Lyonnais" else .team.shortDisplayName end), score, winner: (.winner // false), logo: (((.team.logo // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9]+[.]png$") then gsub("/"; "-") else "" end)}; .events[]? | .competitions[0] as $c | {ids: [$c.competitors[]? | .team.id | tostring], abbrs: [$c.competitors[]? | .team.abbreviation]} as $duo | select((($wlid | length) > 0 and ([$duo.ids[] | IN($wlid[])] | any)) or (($wln | length) > 0 and ([$duo.abbrs[] | IN($wln[])] | any)) or ((($wlid | length) == 0 and ($wln | length) == 0) and ([$duo.abbrs[] | IN($wl[])] | any))) | {id: ($lg + ":" + .id), league: $lg, tag: $tag, at: (.date[0:16] + ":00Z" | fromdateiso8601), state: $c.status.type.state, detail: $c.status.type.shortDetail, stage: (.season.slug // ""), squads: ([$c.competitors[] | .team.abbreviation]), tids: $duo.ids, odds: ($c | O), teams: [$c.competitors[] | {side: .homeAway} + T], home: ([$c.competitors[] | select(.homeAway == "home")][0] | T), away: ([$c.competitors[] | select(.homeAway == "away")][0] | T)}'
     }
@@ -129,7 +129,7 @@ let gamesScript="""    set -o pipefail
     # en direct perimes, "a venir" deja commence). Ecriture atomique.
     CV=1
     cvalid() { [ -s "$1" ] && [ -s "$1.meta" ] && [ "$(jq -r '.v // 0' "$1.meta" 2>/dev/null)" = "$CV" ]; }
-    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(date +%s)" ]; }
+    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(( $(date +%s) - ${2:-0} ))" ]; }
     cmark() { ttl=${2:-604800}; now=$(date +%s); printf '{"v":%s,"at":%s,"ttl":%s,"exp":%s}' "$CV" "$now" "$ttl" "$((now+ttl))" > "$1.meta.$$.tmp" && mv "$1.meta.$$.tmp" "$1.meta"; }
     CACHE=~/.cache/espn-games.json
     CACHE_SIG=~/.cache/espn-games.sig
@@ -170,7 +170,7 @@ let gamesScript="""    set -o pipefail
         dltmp="$d/.$f.$$.tmp"; dlock="$d/.$f.lock"
         if mkdir "$dlock" 2>/dev/null; then
           if [ ! -s "$d/$f" ]; then
-            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 -fsm 15 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
+            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 -fsm 25 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
           fi
           rmdir "$dlock"
         fi &
@@ -431,7 +431,7 @@ let seasonScript="""    set -o pipefail
       lg=$1
       d=$2
       tag=$(tagof "$lg")
-      r=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 --retry 1 --retry-delay 0 --retry-max-time 20 --retry-connrefused -fsm 10 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null) || return 1
+      r=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 1 --retry-delay 0 --retry-max-time 20 --retry-connrefused -fsm 20 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null) || return 1
       printf '%s' "$r" | jq -e 'type == "object" and (has("events") or has("leagues"))' >/dev/null 2>&1 || return 1
       printf '%s' "$r" | jq -c --arg lg "$lg" --arg tag "$tag" --arg want "$WANT" --arg wantid "$WANTID" --arg wantnotid "$WANTNOTID" '($want | split(",") | map(select(. != ""))) as $wl | ($wantid | split(",") | map(select(. != ""))) as $wlid | ($wantnotid | split(",") | map(select(. != ""))) as $wln | def dec: ((tostring) | if startswith("+") then .[1:] else . end | (try tonumber catch null)) as $n | if $n == null or $n == 0 then null elif $n > 0 then 1 + ($n / 100) else 1 + (100 / (0 - $n)) end; def O: ([.odds[]? | select(. != null and .moneyline != null)][0]) as $o | if $o == null then null else {h: (($o.moneyline.home.close.odds // $o.moneyline.home.open.odds // $o.homeTeamOdds.moneyLine // null) | dec), d: (($o.moneyline.draw.close.odds // $o.moneyline.draw.open.odds // $o.drawOdds.moneyLine // null) | dec), a: (($o.moneyline.away.close.odds // $o.moneyline.away.open.odds // $o.awayTeamOdds.moneyLine // null) | dec), ho: (($o.moneyline.home.open.odds // null) | dec), do: (($o.moneyline.draw.open.odds // null) | dec), ao: (($o.moneyline.away.open.odds // null) | dec), tot: (($o.total.over.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tov: ($o.total.over.close.odds | dec), tun: (($o.total.under.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tuv: ($o.total.under.close.odds | dec), sph: (($o.pointSpread.home.close.line // "") | (try tonumber catch null)), sphv: ($o.pointSpread.home.close.odds | dec), spa: (($o.pointSpread.away.close.line // "") | (try tonumber catch null)), spav: ($o.pointSpread.away.close.odds | dec)} end; def T: {abbr: .team.abbreviation, name: (if .team.abbreviation == "LYON" then "Olympique Lyonnais" else .team.shortDisplayName end), score, winner: (.winner // false), logo: (((.team.logo // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9]+[.]png$") then gsub("/"; "-") else "" end)}; .events[]? | .competitions[0] as $c | {ids: [$c.competitors[]? | .team.id | tostring], abbrs: [$c.competitors[]? | .team.abbreviation]} as $duo | select((($wlid | length) > 0 and ([$duo.ids[] | IN($wlid[])] | any)) or (($wln | length) > 0 and ([$duo.abbrs[] | IN($wln[])] | any)) or ((($wlid | length) == 0 and ($wln | length) == 0) and ([$duo.abbrs[] | IN($wl[])] | any))) | {id: ($lg + ":" + .id), league: $lg, tag: $tag, at: (.date[0:16] + ":00Z" | fromdateiso8601), state: $c.status.type.state, detail: $c.status.type.shortDetail, stage: (.season.slug // ""), squads: ([$c.competitors[] | .team.abbreviation]), tids: $duo.ids, odds: ($c | O), teams: [$c.competitors[] | {side: .homeAway} + T], home: ([$c.competitors[] | select(.homeAway == "home")][0] | T), away: ([$c.competitors[] | select(.homeAway == "away")][0] | T)}'
     }
@@ -459,14 +459,14 @@ let seasonScript="""    set -o pipefail
     # Les mois futurs restent couverts par games (+/-90 j) une fois proches.
     CV=1
     cvalid() { [ -s "$1" ] && [ -s "$1.meta" ] && [ "$(jq -r '.v // 0' "$1.meta" 2>/dev/null)" = "$CV" ]; }
-    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(date +%s)" ]; }
+    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(( $(date +%s) - ${2:-0} ))" ]; }
     cmark() { ttl=${2:-604800}; now=$(date +%s); printf '{"v":%s,"at":%s,"ttl":%s,"exp":%s}' "$CV" "$now" "$ttl" "$((now+ttl))" > "$1.meta.$$.tmp" && mv "$1.meta.$$.tmp" "$1.meta"; }
     cache=~/.cache/espn-season.json
     CUR=$(date +%Y%m)
     sig=$(printf '%s|%s' "$WANTID" "$WANT" | sha256sum | cut -d' ' -f1)
     if [ -s "$cache" ] && [ ! -s "$cache.meta" ] && jq -e '.lms and .items' "$cache" >/dev/null 2>&1; then cmark "$cache" 2592000; fi
     OLD="$cache"
-    if ! cvalid "$cache" || cstale "$cache" || ! jq -e '.lms and .items' "$cache" >/dev/null 2>&1; then OLD=/dev/null; printf '{"sig":"","lms":[],"items":[]}' > "$cache.tmp" && mv "$cache.tmp" "$cache"; cmark "$cache" 2592000; fi
+    if ! jq -e '.lms and .items' "$cache" >/dev/null 2>&1; then OLD=/dev/null; fi
     if ! jq -e --arg sig "$sig" '.sig == $sig' "$cache" >/dev/null 2>&1; then
       jq -c --arg sig "$sig" '{sig: $sig, lms: [], items: (.items // [])}' "$cache" > "$cache.tmp" 2>/dev/null && mv "$cache.tmp" "$cache" || printf '{"sig":"%s","lms":[],"items":[]}' "$sig" > "$cache"
     fi
@@ -521,7 +521,7 @@ let seasonScript="""    set -o pipefail
         dltmp="$d/.$f.$$.tmp"; dlock="$d/.$f.lock"
         if mkdir "$dlock" 2>/dev/null; then
           if [ ! -s "$d/$f" ]; then
-            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 -fsm 15 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
+            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 -fsm 25 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
           fi
           rmdir "$dlock"
         fi &
@@ -549,7 +549,7 @@ source scheds=cmd("""
     sched() {
       lg=$1
       id=$2
-      raw=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 --retry 2 --retry-delay 0 --retry-max-time 30 --retry-connrefused -fsm 10 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/teams/$id/schedule" 2>/dev/null)
+      raw=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 2 --retry-delay 0 --retry-max-time 30 --retry-connrefused -fsm 20 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/teams/$id/schedule" 2>/dev/null)
       printf '%s' "$raw" | jq -c --arg lg "$lg" '[((.events // []) | sort_by(.date)) | to_entries[] | {key: ($lg + ":" + (.value.id | tostring)), value: (if $lg == "fra.coupe_de_france" then "" elif $lg == "uefa.europa" and .key + 1 > 8 then "Finales" else "J\(.key + 1)" end)}] | from_entries | with_entries(select(.value != ""))' > "$tmp/sched-$lg-$id.json"
       printf '%s' "$raw" | jq -c --arg lg "$lg" '((.events // []) | sort_by(.date)) as $e | {($lg): {jn: ($e | length), at: (if ($e | length) > 0 then ($e[-1].date[0:16] + ":00Z" | fromdateiso8601) else 0 end)}}' > "$tmp/anchor-$lg-$id.json"
     }
@@ -646,7 +646,7 @@ let standingsScript="""    set -o pipefail
     one() {
       lg=$1
       tag=$(tagof "$lg")
-      s=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 --retry 2 --retry-delay 0 --retry-max-time 30 --retry-connrefused -fsm 15 --compressed "https://site.api.espn.com/apis/v2/sports/soccer/$lg/standings" 2>/dev/null)
+      s=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 2 --retry-delay 0 --retry-max-time 30 --retry-connrefused -fsm 25 --compressed "https://site.api.espn.com/apis/v2/sports/soccer/$lg/standings" 2>/dev/null)
       e=$(printf '%s' "$s" | jq -r '.season.endDate // "none"')
       case "$e" in ""|"none") e=9999999999;; *) e=$(date -d "$e" +%s || printf 9999999999);; esac
       printf '%s' "$s" | jq -c --arg lg "$lg" --arg tag "$tag" --argjson ends "$e" --arg want "$WANT" --arg wantid "$WANTID" '($want | split(",") | map(select(. != ""))) as $wl | ($wantid | split(",") | map(select(. != ""))) as $wlid | [.children[] | {name: (.name | sub("[\r\n]+$"; "")), teams: ([.standings.entries[] | select(.stats != null) | (reduce .stats[] as $s ({}; .[$s.name] = ($s.value // 0 | floor))) as $st | {abbr: .team.abbreviation, name: (if .team.abbreviation == "LYON" then "Olympique Lyonnais" else .team.shortDisplayName end), logo: (if (((.team.logo // "") | sub(".*/teamlogos/"; "")) | test("^(soccer|countries)/500/[a-z0-9]+[.]png$")) then ((.team.logo // "") | sub(".*/teamlogos/"; "") | gsub("/"; "-")) elif ($lg == "uefa.nations" or $lg == "fifa.worldq.uefa" or $lg == "fifa.friendly") then "" elif ((.team.id // "") | tostring | test("^[0-9]+$")) then "soccer-500-" + (.team.id | tostring) + ".png" else "" end), rank: $st.rank, played: $st.gamesPlayed, won: $st.wins, drawn: $st.ties, lost: $st.losses, bp: (($st.pointsFor // null) | if . != null then floor else null end), bc: (($st.pointsAgainst // null) | if . != null then floor else null end), gd: $st.pointDifferential, pts: $st.points, ours: (.team.abbreviation as $a | (.team.id // "" | tostring) as $i | if ($i | IN($wlid[])) then $a elif ($a | IN($wl[])) then $a else null end), zone: ((.note.description // "") | ascii_downcase | if . == "" then null elif test("relegat") and test("playoff") then "orange" elif test("relegat|eliminat") then "red" elif test("champions league$|round of 16|qualifies for world cup$|qualifies for qfs|promotion$") then "green" else "blue" end), zlabel: ((.note.description // "") | ascii_downcase | if test("champions") and test("qualifying") then "prelim. C1" elif test("champions") then "C1" elif test("round") and test("16") then "8es" elif test("conference") then "CONF" elif test("europa") then "C3" elif test("qfs") then "quarts" elif test("promotion") and test("playoff") then "barr. montee" elif test("promotion") then "montee" elif test("world") and test("cup") and test("playoff") then "barr. CDM" elif test("world") and test("cup") then "CDM" elif test("knockout") then "barrages" elif test("relegation") and test("playoff") then "barr. releg." elif test("relegation") then "relegation" elif test("eliminat") then "elimine" else "" end)}] | sort_by(.rank))}] | map(select(((.teams | map(select(.ours != null)) | length) > 0) or ($lg == "eng.1" or $lg == "esp.1" or $lg == "ger.1" or $lg == "ita.1" or $lg == "uefa.champions" or $lg == "uefa.europa" or $lg == "uefa.europa.conf"))) | .[] | {league: $lg, tag: $tag, group: .name, ends: $ends, teams: .teams, squads: ([.teams[].ours] | map(select(. != null)) | unique), legend: ([.teams[] | select(.zone != null) | {c: .zone, t: .zlabel, r: .rank}] | sort_by(.r) | map({c, t}) | reduce .[] as $x ([]; if index($x) then . else . + [$x] end))}' > "$tmp/t-$lg.jsonl"
@@ -662,7 +662,7 @@ let standingsScript="""    set -o pipefail
     # resultat comble les ligues absentes (fetch partiel). Sans cache, echec.
     CV=1
     cvalid() { [ -s "$1" ] && [ -s "$1.meta" ] && [ "$(jq -r '.v // 0' "$1.meta" 2>/dev/null)" = "$CV" ]; }
-    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(date +%s)" ]; }
+    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(( $(date +%s) - ${2:-0} ))" ]; }
     cmark() { ttl=${2:-604800}; now=$(date +%s); printf '{"v":%s,"at":%s,"ttl":%s,"exp":%s}' "$CV" "$now" "$ttl" "$((now+ttl))" > "$1.meta.$$.tmp" && mv "$1.meta.$$.tmp" "$1.meta"; }
     cache=~/.cache/espn-standings.json
     if [ -s "$cache" ] && [ ! -s "$cache.meta" ] && jq -e 'type == "array"' "$cache" >/dev/null 2>&1; then cmark "$cache" 604800; fi
@@ -753,7 +753,7 @@ source teamsDb=cmd("""
       tag=$(tagof "$lg")
       kind=c
       case "$lg" in uefa.nations|fifa.worldq.uefa|fifa.friendly) kind=n;; esac
-      curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 --retry 1 --retry-delay 0 --retry-max-time 20 --retry-connrefused -fsm 15 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/teams" 2>/dev/null | jq -c --arg lg "$lg" --arg tag "$tag" --arg kind "$kind" '.sports[0].leagues[0].teams[]? | .team as $t | (($t.abbreviation // "") | tostring | gsub("[,\r\n\t]"; "") | .[0:16]) as $a | (($t.id // "") | tostring | gsub("[^0-9]"; "") | .[0:16]) as $i | {key: ((if $a != "" then $a else $i end) + ":" + $kind), name: $t.displayName, short: ($t.shortDisplayName // $t.displayName), abbr: $a, display: $t.displayName, logo: ((($t.logos[0].href // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9.]+[.]png$") then gsub("/"; "-") else "" end), league: $lg, tag: $tag, kind: $kind, tid: $i}' > "$tmp/t-$lg.jsonl" &
+      curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 1 --retry-delay 0 --retry-max-time 20 --retry-connrefused -fsm 25 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/teams" 2>/dev/null | jq -c --arg lg "$lg" --arg tag "$tag" --arg kind "$kind" '.sports[0].leagues[0].teams[]? | .team as $t | (($t.abbreviation // "") | tostring | gsub("[,\r\n\t]"; "") | .[0:16]) as $a | (($t.id // "") | tostring | gsub("[^0-9]"; "") | .[0:16]) as $i | {key: ((if $a != "" then $a else $i end) + ":" + $kind), name: $t.displayName, short: ($t.shortDisplayName // $t.displayName), abbr: $a, display: $t.displayName, logo: ((($t.logos[0].href // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9.]+[.]png$") then gsub("/"; "-") else "" end), league: $lg, tag: $tag, kind: $kind, tid: $i}' > "$tmp/t-$lg.jsonl" &
       n=$((n + 1))
       if [ "$n" -ge 6 ]; then wait; n=0; fi
     done
@@ -761,7 +761,7 @@ source teamsDb=cmd("""
     cat "$tmp"/t-*.jsonl 2>/dev/null | jq -cs 'map(select((.abbr // "") != "" and .name != null)) | group_by(.key) | map((map(.league) | unique) as $lgs | (max_by(if .league == "fifa.friendly" then 0 elif .league == "fifa.worldq.uefa" then 1 elif (.league == "uefa.champions" or .league == "uefa.europa" or .league == "uefa.europa.conf") then 2 else 3 end)) + {leagues: $lgs})' > "$tmp/teams.json" 2>/dev/null || echo '[]' > "$tmp/teams.json"
     CV=1
     cvalid() { [ -s "$1" ] && [ -s "$1.meta" ] && [ "$(jq -r '.v // 0' "$1.meta" 2>/dev/null)" = "$CV" ]; }
-    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(date +%s)" ]; }
+    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(( $(date +%s) - ${2:-0} ))" ]; }
     cmark() { ttl=${2:-604800}; now=$(date +%s); printf '{"v":%s,"at":%s,"ttl":%s,"exp":%s}' "$CV" "$now" "$ttl" "$((now+ttl))" > "$1.meta.$$.tmp" && mv "$1.meta.$$.tmp" "$1.meta"; }
     cache=~/.cache/espn-teams.json
     if [ -s "$cache" ] && [ ! -s "$cache.meta" ] && jq -e 'type == "array"' "$cache" >/dev/null 2>&1; then cmark "$cache" 2592000; fi
@@ -796,7 +796,7 @@ source teamsDb=cmd("""
         dltmp="$d/.$f.$$.tmp"; dlock="$d/.$f.lock"
         if mkdir "$dlock" 2>/dev/null; then
           if [ ! -s "$d/$f" ]; then
-            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 3 -fsm 6 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
+            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 -fsm 20 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
           fi
           rmdir "$dlock"
         fi &
@@ -869,7 +869,7 @@ source extra=cmd("""
       lg=$1
       d=$2
       tag=$(tagof "$lg")
-      curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 --retry 0 -fsm 10 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null | jq -c --arg lg "$lg" --arg tag "$tag" --arg want "$WANT" '($want | split(",") | map(select(. != ""))) as $wl | def T: {abbr: .team.abbreviation, name: (if .team.abbreviation == "LYON" then "Olympique Lyonnais" else .team.shortDisplayName end), score, winner: (.winner // false), logo: (((.team.logo // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9]+[.]png$") then gsub("/"; "-") else "" end)}; .events[]? | .competitions[0] as $c | select($c.status.type.state == "post" or $c.status.type.state == "in") | {id: ($lg + ":" + (.id | tostring)), league: $lg, tag: $tag, stage: (.season.slug // ""), at: (.date[0:16] + ":00Z" | fromdateiso8601), state: $c.status.type.state, detail: $c.status.type.shortDetail, squads: ([$c.competitors[] | .team.abbreviation]), teams: [$c.competitors[] | {side: .homeAway} + T], home: ([$c.competitors[] | select(.homeAway == "home")][0] | T), away: ([$c.competitors[] | select(.homeAway == "away")][0] | T)}'
+      curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 0 -fsm 20 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null | jq -c --arg lg "$lg" --arg tag "$tag" --arg want "$WANT" '($want | split(",") | map(select(. != ""))) as $wl | def T: {abbr: .team.abbreviation, name: (if .team.abbreviation == "LYON" then "Olympique Lyonnais" else .team.shortDisplayName end), score, winner: (.winner // false), logo: (((.team.logo // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9]+[.]png$") then gsub("/"; "-") else "" end)}; .events[]? | .competitions[0] as $c | select($c.status.type.state == "post" or $c.status.type.state == "in") | {id: ($lg + ":" + (.id | tostring)), league: $lg, tag: $tag, stage: (.season.slug // ""), at: (.date[0:16] + ":00Z" | fromdateiso8601), state: $c.status.type.state, detail: $c.status.type.shortDetail, squads: ([$c.competitors[] | .team.abbreviation]), teams: [$c.competitors[] | {side: .homeAway} + T], home: ([$c.competitors[] | select(.homeAway == "home")][0] | T), away: ([$c.competitors[] | select(.homeAway == "away")][0] | T)}'
     }
     n=0
     run() {
@@ -883,13 +883,13 @@ source extra=cmd("""
     # Mois passes deja en cache : immuables, on ne refetch que le courant.
     CV=1
     cvalid() { [ -s "$1" ] && [ -s "$1.meta" ] && [ "$(jq -r '.v // 0' "$1.meta" 2>/dev/null)" = "$CV" ]; }
-    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(date +%s)" ]; }
+    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(( $(date +%s) - ${2:-0} ))" ]; }
     cmark() { ttl=${2:-604800}; now=$(date +%s); printf '{"v":%s,"at":%s,"ttl":%s,"exp":%s}' "$CV" "$now" "$ttl" "$((now+ttl))" > "$1.meta.$$.tmp" && mv "$1.meta.$$.tmp" "$1.meta"; }
     cache=~/.cache/espn-extra-base.json
     CUR=$(date +%Y%m)
     KEEPM=$(date -d "120 day ago" +%Y%m)
     if [ -s "$cache" ] && [ ! -s "$cache.meta" ] && jq -e '.lms and .items' "$cache" >/dev/null 2>&1; then cmark "$cache" 2592000; fi
-    if ! cvalid "$cache" || cstale "$cache" || ! jq -e '.lms and .items' "$cache" >/dev/null 2>&1; then printf '{"lms":[],"items":[]}' > "$cache.tmp" && mv "$cache.tmp" "$cache"; cmark "$cache" 2592000; fi
+    if ! jq -e '.lms and .items' "$cache" >/dev/null 2>&1; then printf '{"lms":[],"items":[]}' > "$cache.tmp" && mv "$cache.tmp" "$cache"; fi
     for lg in $LEAGUES; do
       case " $RR " in *" $lg "*) MS="$MONTHS5";; *) MS="$MONTHS2";; esac
       for m in $MS; do
@@ -933,7 +933,7 @@ source extra=cmd("""
     rrun() {
       lg=$1
       if [ "$lg" = "fra.1" ] || [ "$lg" = "fra.2" ] || [ "$lg" = "ger.1" ]; then k=9; elif [ "$lg" = "uefa.champions" ]; then k=18; else k=10; fi
-      nn=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 --retry 2 --retry-delay 0 --retry-max-time 30 --retry-connrefused -fsm 15 --compressed "https://site.api.espn.com/apis/v2/sports/soccer/$lg/standings" 2>/dev/null | jq '[.children[].standings.entries[] | select(.stats != null) | (.stats | map(select(.name == "gamesPlayed"))[0].value // 0 | floor)] | group_by(.) | max_by(length) | .[0] // 0')
+      nn=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 2 --retry-delay 0 --retry-max-time 30 --retry-connrefused -fsm 25 --compressed "https://site.api.espn.com/apis/v2/sports/soccer/$lg/standings" 2>/dev/null | jq '[.children[].standings.entries[] | select(.stats != null) | (.stats | map(select(.name == "gamesPlayed"))[0].value // 0 | floor)] | group_by(.) | max_by(length) | .[0] // 0')
       [ "$nn" = "" ] && nn=0
       if [ "$nn" -gt 0 ] 2>/dev/null; then
         jq -c --arg lg "$lg" --argjson k "$k" --argjson n "$nn" '[.[] | select(.league == $lg)] | sort_by(.at) | length as $len | to_entries[] | {id: .value.id, round: ($n - ((($len - 1 - .key) / $k) | floor))} | select(.round > 0)' "$tmp/base.json" > "$tmp/rounds-$lg.json"
@@ -973,7 +973,7 @@ source extra=cmd("""
         dltmp="$d/.$f.$$.tmp"; dlock="$d/.$f.lock"
         if mkdir "$dlock" 2>/dev/null; then
           if [ ! -s "$d/$f" ]; then
-            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 -fsm 15 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
+            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 -fsm 25 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
           fi
           rmdir "$dlock"
         fi &
@@ -1078,7 +1078,7 @@ let liveScript="""
       lg=$1
       d=$2
       tag=$(tagof "$lg")
-      curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 --retry 0 -fsm 10 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null | jq -c --arg lg "$lg" --arg tag "$tag" --arg want "$WANT" '($want | split(",") | map(select(. != ""))) as $wl | def T: {abbr: .team.abbreviation, name: (if .team.abbreviation == "LYON" then "Olympique Lyonnais" else .team.shortDisplayName end), score, winner: (.winner // false), logo: (((.team.logo // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9]+[.]png$") then gsub("/"; "-") else "" end)}; .events[]? | .competitions[0] as $c | select($c.status.type.state == "in" or $c.status.type.state == "post") | {id: ($lg + ":" + (.id | tostring)), league: $lg, tag: $tag, stage: (.season.slug // ""), at: (.date[0:16] + ":00Z" | fromdateiso8601), state: $c.status.type.state, detail: $c.status.type.shortDetail, squads: ([$c.competitors[] | .team.abbreviation]), teams: [$c.competitors[] | {side: .homeAway} + T], home: ([$c.competitors[] | select(.homeAway == "home")][0] | T), away: ([$c.competitors[] | select(.homeAway == "away")][0] | T), plays: [($c.details // [])[]? | {t: (.type.text // ""), m: (.clock.displayValue // ""), team: ((.team.id // "") | tostring), goal: (.scoringPlay // false), red: (.redCard // false), yellow: (.yellowCard // false), pen: (.penaltyKick // false), own: (.ownGoal // false), who: ((.athletesInvolved // [])[0].shortName? // null), assist: ((.athletesInvolved // [])[1].shortName? // null)}]}'
+      curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 0 -fsm 20 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null | jq -c --arg lg "$lg" --arg tag "$tag" --arg want "$WANT" '($want | split(",") | map(select(. != ""))) as $wl | def T: {abbr: .team.abbreviation, name: (if .team.abbreviation == "LYON" then "Olympique Lyonnais" else .team.shortDisplayName end), score, winner: (.winner // false), logo: (((.team.logo // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9]+[.]png$") then gsub("/"; "-") else "" end)}; .events[]? | .competitions[0] as $c | select($c.status.type.state == "in" or $c.status.type.state == "post") | {id: ($lg + ":" + (.id | tostring)), league: $lg, tag: $tag, stage: (.season.slug // ""), at: (.date[0:16] + ":00Z" | fromdateiso8601), state: $c.status.type.state, detail: $c.status.type.shortDetail, squads: ([$c.competitors[] | .team.abbreviation]), teams: [$c.competitors[] | {side: .homeAway} + T], home: ([$c.competitors[] | select(.homeAway == "home")][0] | T), away: ([$c.competitors[] | select(.homeAway == "away")][0] | T), plays: [($c.details // [])[]? | {t: (.type.text // ""), m: (.clock.displayValue // ""), team: ((.team.id // "") | tostring), goal: (.scoringPlay // false), red: (.redCard // false), yellow: (.yellowCard // false), pen: (.penaltyKick // false), own: (.ownGoal // false), who: ((.athletesInvolved // [])[0].shortName? // null), assist: ((.athletesInvolved // [])[1].shortName? // null)}]}'
     }
     n=0
     run() {
@@ -1129,7 +1129,7 @@ source knock=cmd("""
       lg=$1
       d=$2
       tag=$(tagof "$lg")
-      if r=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 --retry 1 --retry-delay 0 --retry-max-time 20 --retry-connrefused -fsm 10 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null) && [ -n "$r" ]; then
+      if r=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 1 --retry-delay 0 --retry-max-time 20 --retry-connrefused -fsm 20 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null) && [ -n "$r" ]; then
         printf '%s' "$r" | jq -c --arg lg "$lg" --arg tag "$tag" --arg want "$WANT" '($want | split(",") | map(select(. != ""))) as $wl | def T: {abbr: .team.abbreviation, name: (if .team.abbreviation == "LYON" then "Olympique Lyonnais" else .team.shortDisplayName end), score, winner: (.winner // false), logo: (((.team.logo // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9]+[.]png$") then gsub("/"; "-") else "" end)}; .events[]? | .season.slug as $round | .competitions[0] as $c | {id: ($lg + ":" + (.id | tostring)), league: $lg, tag: $tag, stage: $round, at: (.date[0:16] + ":00Z" | fromdateiso8601), state: $c.status.type.state, detail: $c.status.type.shortDetail, squads: ([$c.competitors[] | .team.abbreviation]), home: ([$c.competitors[] | select(.homeAway == "home")][0] | T), away: ([$c.competitors[] | select(.homeAway == "away")][0] | T), aggH: (($c.competitors[] | select(.homeAway == "home") | (.team.id | tostring)) as $hid | ([$c.series.competitors[]? | select(.id == $hid) | .aggregateScore] | .[0] // null)), aggA: (($c.competitors[] | select(.homeAway == "away") | (.team.id | tostring)) as $aid | ([$c.series.competitors[]? | select(.id == $aid) | .aggregateScore] | .[0] // null)), aggDone: ($c.series.completed // false)}' > "$tmp/$lg-$d.jsonl" && echo ok >> "$tmp/ok.log"
       fi
     }
@@ -1158,12 +1158,12 @@ source knock=cmd("""
     keep=$(date -d "$S-09-01" +%s)
     CV=1
     cvalid() { [ -s "$1" ] && [ -s "$1.meta" ] && [ "$(jq -r '.v // 0' "$1.meta" 2>/dev/null)" = "$CV" ]; }
-    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(date +%s)" ]; }
+    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(( $(date +%s) - ${2:-0} ))" ]; }
     cmark() { ttl=${2:-604800}; now=$(date +%s); printf '{"v":%s,"at":%s,"ttl":%s,"exp":%s}' "$CV" "$now" "$ttl" "$((now+ttl))" > "$1.meta.$$.tmp" && mv "$1.meta.$$.tmp" "$1.meta"; }
     cache=~/.cache/espn-knock.json
     if [ -s "$cache" ] && [ ! -s "$cache.meta" ] && jq -e 'type == "array"' "$cache" >/dev/null 2>&1; then cmark "$cache" 604800; fi
     OLD="$cache"
-    if ! cvalid "$cache" || cstale "$cache" || ! jq -e 'type == "array"' "$cache" >/dev/null 2>&1; then OLD=/dev/null; fi
+    if ! cvalid "$cache" || cstale "$cache" 604800 || ! jq -e 'type == "array"' "$cache" >/dev/null 2>&1; then OLD=/dev/null; fi
     jq -cs --argjson keep "$keep" '.[1] as $old | (.[0] // []) as $fu | ([$fu[] | .id] | unique) as $fresh | ($fu + ([($old // [])[]] | map(.id as $id | select($id != null and (.at // 0) >= $keep and ($fresh | index($id)) == null)))) | unique_by(.id) | sort_by(.at)' "$tmp/knock.json" "$OLD" > "$tmp/merged.json" 2>/dev/null || printf '[]' > "$tmp/merged.json"
     FRESH=$(jq 'length // 0' "$tmp/knock.json" 2>/dev/null || echo 0)
     if [ "$(jq 'length // 0' "$tmp/merged.json")" -gt 0 ]; then
@@ -1186,7 +1186,7 @@ source knock=cmd("""
         dltmp="$d/.$f.$$.tmp"; dlock="$d/.$f.lock"
         if mkdir "$dlock" 2>/dev/null; then
           if [ ! -s "$d/$f" ]; then
-            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 -fsm 15 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
+            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 -fsm 25 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
           fi
           rmdir "$dlock"
         fi &
@@ -1258,7 +1258,7 @@ source nextup=cmd("""
       lg=$1
       d=$2
       tag=$(tagof "$lg")
-      if r=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 --retry 0 -fsm 10 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null) && [ -n "$r" ]; then
+      if r=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 0 -fsm 20 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null) && [ -n "$r" ]; then
         printf '%s' "$r" | jq -c --arg lg "$lg" --arg tag "$tag" --arg want "$WANT" '($want | split(",") | map(select(. != ""))) as $wl | def T: {abbr: .team.abbreviation, name: (if .team.abbreviation == "LYON" then "Olympique Lyonnais" else .team.shortDisplayName end), score, winner: (.winner // false), logo: (((.team.logo // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9]+[.]png$") then gsub("/"; "-") else "" end)}; .events[]? | .competitions[0] as $c | select($c.status.type.state == "pre") | {id: ($lg + ":" + (.id | tostring)), league: $lg, tag: $tag, stage: (.season.slug // ""), at: (.date[0:16] + ":00Z" | fromdateiso8601), state: $c.status.type.state, detail: $c.status.type.shortDetail, squads: ([$c.competitors[] | .team.abbreviation]), home: ([$c.competitors[] | select(.homeAway == "home")][0] | T), away: ([$c.competitors[] | select(.homeAway == "away")][0] | T)}' > "$tmp/$lg-$d.jsonl" && echo ok >> "$tmp/ok.log"
       fi
     }
@@ -1284,19 +1284,19 @@ source nextup=cmd("""
     now=$(date +%s)
     CV=1
     cvalid() { [ -s "$1" ] && [ -s "$1.meta" ] && [ "$(jq -r '.v // 0' "$1.meta" 2>/dev/null)" = "$CV" ]; }
-    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(date +%s)" ]; }
+    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(( $(date +%s) - ${2:-0} ))" ]; }
     cmark() { ttl=${2:-604800}; now=$(date +%s); printf '{"v":%s,"at":%s,"ttl":%s,"exp":%s}' "$CV" "$now" "$ttl" "$((now+ttl))" > "$1.meta.$$.tmp" && mv "$1.meta.$$.tmp" "$1.meta"; }
     cache=~/.cache/espn-nextup.json
     if [ -s "$cache" ] && [ ! -s "$cache.meta" ] && jq -e 'type == "array"' "$cache" >/dev/null 2>&1; then cmark "$cache" 86400; fi
     OLD="$cache"
-    if ! cvalid "$cache" || cstale "$cache" || ! jq -e 'type == "array"' "$cache" >/dev/null 2>&1; then OLD=/dev/null; fi
+    if ! cvalid "$cache" || cstale "$cache" 604800 || ! jq -e 'type == "array"' "$cache" >/dev/null 2>&1; then OLD=/dev/null; fi
     jq -cs --argjson cut "$((now - 86400))" '.[1] as $old | (.[0] // []) as $fu | ([$fu[] | .id] | unique) as $fresh | ($fu + ([($old // [])[]] | map(.id as $id | select($id != null and (.at // 0) > $cut and ($fresh | index($id)) == null)))) | unique_by(.id) | sort_by(.at)' "$tmp/next.json" "$OLD" > "$tmp/merged.json" 2>/dev/null || printf '[]' > "$tmp/merged.json"
     FRESH=$(jq 'length // 0' "$tmp/next.json" 2>/dev/null || echo 0)
     if [ "$(jq 'length // 0' "$tmp/merged.json")" -gt 0 ]; then
       cp "$tmp/merged.json" "$cache.tmp" && mv "$cache.tmp" "$cache"
       [ "$FRESH" -gt 0 ] && cmark "$cache" 86400
       cp "$tmp/merged.json" "$tmp/next.json"
-    elif cvalid "$cache" && ! cstale "$cache" && [ -s "$cache" ] && [ "$(jq 'length // 0' "$cache" 2>/dev/null || printf 0)" -gt 0 ]; then
+    elif cvalid "$cache" && ! cstale "$cache" 604800 && [ -s "$cache" ] && [ "$(jq 'length // 0' "$cache" 2>/dev/null || printf 0)" -gt 0 ]; then
       jq -c --argjson cut "$((now - 86400))" 'map(select((.at // 0) > $cut))' "$cache" > "$tmp/next.json"
     fi
     d=~/.cache/espn-logos/soccer
@@ -1312,7 +1312,7 @@ source nextup=cmd("""
         dltmp="$d/.$f.$$.tmp"; dlock="$d/.$f.lock"
         if mkdir "$dlock" 2>/dev/null; then
           if [ ! -s "$d/$f" ]; then
-            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 -fsm 15 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
+            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 -fsm 25 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
           fi
           rmdir "$dlock"
         fi &
@@ -1383,7 +1383,7 @@ source histfull=cmd("""
       lg=$1
       d=$2
       tag=$(tagof "$lg")
-      r=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 --retry 1 --retry-delay 0 --retry-max-time 20 --retry-connrefused -fsm 15 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null) || return 1
+      r=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 1 --retry-delay 0 --retry-max-time 20 --retry-connrefused -fsm 25 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null) || return 1
       printf '%s' "$r" | jq -e 'type == "object" and (has("events") or has("leagues"))' >/dev/null 2>&1 || return 1
       printf '%s' "$r" | jq -c --arg lg "$lg" --arg tag "$tag" --arg want "$WANT" '($want | split(",") | map(select(. != ""))) as $wl | def T: {abbr: .team.abbreviation, name: (if .team.abbreviation == "LYON" then "Olympique Lyonnais" else .team.shortDisplayName end), score, winner: (.winner // false), logo: (((.team.logo // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9]+[.]png$") then gsub("/"; "-") else "" end)}; .events[]? | .competitions[0] as $c | {id: ($lg + ":" + (.id | tostring)), league: $lg, tag: $tag, stage: (.season.slug // ""), at: (.date[0:16] + ":00Z" | fromdateiso8601), state: $c.status.type.state, detail: $c.status.type.shortDetail, squads: ([$c.competitors[] | .team.abbreviation]), home: ([$c.competitors[] | select(.homeAway == "home")][0] | T), away: ([$c.competitors[] | select(.homeAway == "away")][0] | T)}'
     }
@@ -1403,12 +1403,12 @@ source histfull=cmd("""
     # Mois passes deja en cache : immuables, on ne refetch que courant + futur.
     CV=1
     cvalid() { [ -s "$1" ] && [ -s "$1.meta" ] && [ "$(jq -r '.v // 0' "$1.meta" 2>/dev/null)" = "$CV" ]; }
-    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(date +%s)" ]; }
+    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(( $(date +%s) - ${2:-0} ))" ]; }
     cmark() { ttl=${2:-604800}; now=$(date +%s); printf '{"v":%s,"at":%s,"ttl":%s,"exp":%s}' "$CV" "$now" "$ttl" "$((now+ttl))" > "$1.meta.$$.tmp" && mv "$1.meta.$$.tmp" "$1.meta"; }
     cache=~/.cache/espn-hist-base.json
     CUR=$(date +%Y%m)
     if [ -s "$cache" ] && [ ! -s "$cache.meta" ] && jq -e '.lms and .items' "$cache" >/dev/null 2>&1; then cmark "$cache" 2592000; fi
-    if ! cvalid "$cache" || cstale "$cache" || ! jq -e '.lms and .items' "$cache" >/dev/null 2>&1; then printf '{"lms":[],"items":[]}' > "$cache.tmp" && mv "$cache.tmp" "$cache"; cmark "$cache" 2592000; fi
+    if ! jq -e '.lms and .items' "$cache" >/dev/null 2>&1; then printf '{"lms":[],"items":[]}' > "$cache.tmp" && mv "$cache.tmp" "$cache"; fi
     for lg in $RR; do
       for m in $SEASON; do
         if [ "$m" -ge "$CUR" ] || ! jq -e --arg k "$lg:$m" '.lms | index($k) != null' "$cache" >/dev/null 2>&1; then
@@ -1461,7 +1461,7 @@ source histfull=cmd("""
         return
       fi
       if [ "$lg" = "fra.1" ] || [ "$lg" = "fra.2" ] || [ "$lg" = "ger.1" ]; then k=9; elif [ "$lg" = "uefa.champions" ]; then k=18; else k=10; fi
-      nn=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 --retry 2 --retry-delay 0 --retry-max-time 30 --retry-connrefused -fsm 15 --compressed "https://site.api.espn.com/apis/v2/sports/soccer/$lg/standings" 2>/dev/null | jq '[.children[].standings.entries[] | select(.stats != null) | (.stats | map(select(.name == "gamesPlayed"))[0].value // 0 | floor)] | group_by(.) | max_by(length) | .[0] // 0')
+      nn=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 2 --retry-delay 0 --retry-max-time 30 --retry-connrefused -fsm 25 --compressed "https://site.api.espn.com/apis/v2/sports/soccer/$lg/standings" 2>/dev/null | jq '[.children[].standings.entries[] | select(.stats != null) | (.stats | map(select(.name == "gamesPlayed"))[0].value // 0 | floor)] | group_by(.) | max_by(length) | .[0] // 0')
       [ "$nn" = "" ] && nn=0
       if [ "$nn" -gt 0 ] 2>/dev/null; then
         jq -c --arg lg "$lg" --argjson k "$k" --argjson n "$nn" '[.[] | select(.league == $lg)] as $all | ([$all[] | select(.state != "pre")] | sort_by(.at)) as $past | ([$all[] | select(.state == "pre")] | sort_by(.at)) as $fut | ($past | length) as $lp | ([$past | to_entries[] | {id: .value.id, round: ($n - ((($lp - 1 - .key) / $k) | floor))}] + [$fut | to_entries[] | {id: .value.id, round: ($n + 1 + ((.key / $k) | floor))}]) | map(select(.round > 0)) | .[]' "$tmp/base.json" > "$tmp/rounds-$lg.json"
@@ -1488,7 +1488,7 @@ source histfull=cmd("""
         dltmp="$d/.$f.$$.tmp"; dlock="$d/.$f.lock"
         if mkdir "$dlock" 2>/dev/null; then
           if [ ! -s "$d/$f" ]; then
-            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 -fsm 15 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
+            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 -fsm 25 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
           fi
           rmdir "$dlock"
         fi &
@@ -1589,8 +1589,8 @@ state settingsOpen=false
 state synOpen=false
 state matrixOpen=false
 state openChapters=["overview"]
-let healthList=[{n:"games",s:games},{n:"seasonAll",s:seasonAll},{n:"scheds",s:scheds},{n:"standings",s:standings},{n:"teamsDb",s:teamsDb},{n:"extra",s:extra},{n:"liveM",s:liveM},{n:"knock",s:knock},{n:"nextup",s:nextup},{n:"histfull",s:histfull}]
-let healthLabel=lang=="fr"?{games:"matchs",seasonAll:"saison",scheds:"journées",standings:"classements",teamsDb:"équipes",extra:"calendrier",liveM:"direct",knock:"arbre",nextup:"à venir",histfull:"historique"}:{games:"games",seasonAll:"season",scheds:"matchdays",standings:"tables",teamsDb:"teams",extra:"fixtures",liveM:"live",knock:"bracket",nextup:"upcoming",histfull:"history"}
+let healthList=[{n:"games",s:games},{n:"seasonAll",s:seasonAll},{n:"scheds",s:scheds},{n:"standings",s:standings},{n:"teamsDb",s:teamsDb},{n:"extra",s:extra},{n:"liveM",s:liveM},{n:"knock",s:knock},{n:"nextup",s:nextup},{n:"histfull",s:histfull},{n:"bannerLogos",s:bannerLogos},{n:"prefetch",s:prefetch},{n:"faSync",s:faSync}]
+let healthLabel=lang=="fr"?{games:"matchs",seasonAll:"saison",scheds:"journées",standings:"classements",teamsDb:"équipes",extra:"calendrier",liveM:"direct",knock:"arbre",nextup:"à venir",histfull:"historique",bannerLogos:"écussons",prefetch:"cotes",faSync:"analyse xG"}:{games:"games",seasonAll:"season",scheds:"matchdays",standings:"tables",teamsDb:"teams",extra:"fixtures",liveM:"live",knock:"bracket",nextup:"upcoming",histfull:"history",bannerLogos:"crests",prefetch:"odds",faSync:"xG analysis"}
 let healthBad=healthList.filter(h=>h.s!=null&&!(h.s.ok??true))
 let healthTxt=join(healthBad.map(h=>get(healthLabel,h.n,h.n)+" "+(h.s.code??"?"))," · ")
 let healthShort="⚠ "+count(healthBad)+" · "+S.degraded
@@ -1801,7 +1801,7 @@ let heroOddsScript="""    LG="""+sh(heroMatch==null?"":(heroMatch.league??""))+"
       CA=$(jq -r '.at // 0' "$F" 2>/dev/null)
       if [ -n "$TS" ] && [ "$TS" != "null" ] && [ "$CA" != "0" ] && [ $((NOW-TS)) -lt "$TTL" ] && [ "$(jq -r '.hv // 0' "$F" 2>/dev/null)" = "1" ] && [ "$(jq -r '.sv // 0' "$F" 2>/dev/null)" = "3" ]; then cp "$F" "$C/current.tmp" && mv "$C/current.tmp" "$C/current.json"; cat "$F"; exit 0; fi
     fi
-    OUT=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 --retry 0 -fsm 10 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$LG/summary?event=$RAW" 2>/dev/null | jq -c --arg lg "$LG" --arg id "$RAW" --argjson ts "$NOW" --arg hid "$HID" --arg habbr "$HABBR" 'def dec: ((tostring) | if startswith("+") then .[1:] else . end | (try tonumber catch null)) as $n | if $n == null or $n == 0 then null elif $n > 0 then 1 + ($n / 100) else 1 + (100 / (0 - $n)) end; def O: ([.odds[]? | select(. != null and .moneyline != null)][0]) as $o | if $o == null then null else {h: (($o.moneyline.home.close.odds // $o.moneyline.home.open.odds // $o.homeTeamOdds.moneyLine // null) | dec), d: (($o.moneyline.draw.close.odds // $o.moneyline.draw.open.odds // $o.drawOdds.moneyLine // null) | dec), a: (($o.moneyline.away.close.odds // $o.moneyline.away.open.odds // $o.awayTeamOdds.moneyLine // null) | dec), ho: (($o.moneyline.home.open.odds // null) | dec), do: (($o.moneyline.draw.open.odds // null) | dec), ao: (($o.moneyline.away.open.odds // null) | dec), tot: (($o.total.over.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tov: ($o.total.over.close.odds | dec), tun: (($o.total.under.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tuv: ($o.total.under.close.odds | dec), sph: (($o.pointSpread.home.close.line // "") | (try tonumber catch null)), sphv: ($o.pointSpread.home.close.odds | dec), spa: (($o.pointSpread.away.close.line // "") | (try tonumber catch null)), spav: ($o.pointSpread.away.close.odds | dec)} end; {id: ($lg + ":" + $id), ts: $ts, date: (.header.competitions[0].date? // null), at: ((.header.competitions[0].date? // "") | sub("Z$"; ":00Z") | (try fromdateiso8601 catch null)), odds: O, hv: 1, sv: 3, state: (.header.competitions[0].status.type.state // null), info: {venue: (.gameInfo.venue.fullName? // null), city: (.gameInfo.venue.address.city? // null), attendance: (.gameInfo.attendance? // null), referee: ((.gameInfo.referee.displayName? // .gameInfo.referee.name?) // null)}, stats: ([.boxscore.teams[]? | {team: (.team.abbreviation // ""), st: [.statistics[]? | {l: (.label // .name // ""), v: (.displayValue // (.value|tostring))}][0:12]}] // []), leaders: ([.leaders[]? | {t:(.team.abbreviation//""), n:(.name//.displayName//""), l:[(.leaders//[])[]? | {n:(.athlete.displayName//.fullName//""), v:(.displayValue//""), s:(.shortDisplayName//"")}][0:3]}][0:4]//[]), injuries: ([.injuries[]? | {t:(.team.abbreviation//""), n:(.athlete.displayName//""), s:(.status//""), d:(.details//"")}][0:6]//[]), events: ([.commentary[]? | select((.play.type.type // "") | test("goal|card|substitution|penalty")) | {m: (.time.displayValue // ""), x: (.text // "")}][0:8] // []), lineups: ([.rosters[]? | {t: (.team.abbreviation // ""), f: (.formation // ""), p: [(.roster // [])[]? | select(.starter == true) | {n: (.athlete.displayName // ""), j: (.jersey // "")}][0:11]}] // []), news: ([.news.articles[]? | {h: (.headline // ""), d: (.description // "")}][0:2] // []), h2h: (([.seasonseries[]? | select((.type? // "") == "head-to-head")][0]) as $s | if $s == null then null else (($s.events // []) | length) as $n | ([$s.events[]? | .competitors as $cs | select([$cs[] | select((((.team.id|tostring)==$hid) or ((.team.abbreviation? // "")==$habbr))) | .winner] | any)] | length) as $w | ([$s.events[]? | .competitors as $cs | select([$cs[] | select((((.team.id|tostring)!=$hid) and ((.team.abbreviation? // "")!=$habbr))) | .winner] | any)] | length) as $l | {n: $n, w: $w, d: ($n - $w - $l), l: $l, last: (((($s.events // []) | .[0]) as $e | if $e == null then null else {hs: ([$e.competitors[]? | select(.homeAway=="home") | .score][0] // null), as: ([$e.competitors[]? | select(.homeAway=="away") | .score][0] // null), won: ([$e.competitors[]? | select((((.team.id|tostring)==$hid) or ((.team.abbreviation? // "")==$habbr))) | .winner] | any)} end)), list: ([($s.events // [])[]? | {d: (.date[0:10] // ""), hs: (([.competitors[]? | select(.homeAway=="home") | .score][0]) // null), a: (([.competitors[]? | select(.homeAway=="away") | .score][0]) // null), w: ([.competitors[]? | select((((.team.id|tostring)==$hid) or ((.team.abbreviation? // "")==$habbr))) | .winner] | any)}] | .[0:5])} end)}')
+    OUT=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 0 -fsm 20 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$LG/summary?event=$RAW" 2>/dev/null | jq -c --arg lg "$LG" --arg id "$RAW" --argjson ts "$NOW" --arg hid "$HID" --arg habbr "$HABBR" 'def dec: ((tostring) | if startswith("+") then .[1:] else . end | (try tonumber catch null)) as $n | if $n == null or $n == 0 then null elif $n > 0 then 1 + ($n / 100) else 1 + (100 / (0 - $n)) end; def O: ([.odds[]? | select(. != null and .moneyline != null)][0]) as $o | if $o == null then null else {h: (($o.moneyline.home.close.odds // $o.moneyline.home.open.odds // $o.homeTeamOdds.moneyLine // null) | dec), d: (($o.moneyline.draw.close.odds // $o.moneyline.draw.open.odds // $o.drawOdds.moneyLine // null) | dec), a: (($o.moneyline.away.close.odds // $o.moneyline.away.open.odds // $o.awayTeamOdds.moneyLine // null) | dec), ho: (($o.moneyline.home.open.odds // null) | dec), do: (($o.moneyline.draw.open.odds // null) | dec), ao: (($o.moneyline.away.open.odds // null) | dec), tot: (($o.total.over.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tov: ($o.total.over.close.odds | dec), tun: (($o.total.under.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tuv: ($o.total.under.close.odds | dec), sph: (($o.pointSpread.home.close.line // "") | (try tonumber catch null)), sphv: ($o.pointSpread.home.close.odds | dec), spa: (($o.pointSpread.away.close.line // "") | (try tonumber catch null)), spav: ($o.pointSpread.away.close.odds | dec)} end; {id: ($lg + ":" + $id), ts: $ts, date: (.header.competitions[0].date? // null), at: ((.header.competitions[0].date? // "") | sub("Z$"; ":00Z") | (try fromdateiso8601 catch null)), odds: O, hv: 1, sv: 3, state: (.header.competitions[0].status.type.state // null), info: {venue: (.gameInfo.venue.fullName? // null), city: (.gameInfo.venue.address.city? // null), attendance: (.gameInfo.attendance? // null), referee: ((.gameInfo.referee.displayName? // .gameInfo.referee.name?) // null)}, stats: ([.boxscore.teams[]? | {team: (.team.abbreviation // ""), st: [.statistics[]? | {l: (.label // .name // ""), v: (.displayValue // (.value|tostring))}][0:12]}] // []), leaders: ([.leaders[]? | {t:(.team.abbreviation//""), n:(.name//.displayName//""), l:[(.leaders//[])[]? | {n:(.athlete.displayName//.fullName//""), v:(.displayValue//""), s:(.shortDisplayName//"")}][0:3]}][0:4]//[]), injuries: ([.injuries[]? | {t:(.team.abbreviation//""), n:(.athlete.displayName//""), s:(.status//""), d:(.details//"")}][0:6]//[]), events: ([.commentary[]? | select((.play.type.type // "") | test("goal|card|substitution|penalty")) | {m: (.time.displayValue // ""), x: (.text // "")}][0:8] // []), lineups: ([.rosters[]? | {t: (.team.abbreviation // ""), f: (.formation // ""), p: [(.roster // [])[]? | select(.starter == true) | {n: (.athlete.displayName // ""), j: (.jersey // "")}][0:11]}] // []), news: ([.news.articles[]? | {h: (.headline // ""), d: (.description // "")}][0:2] // []), h2h: (([.seasonseries[]? | select((.type? // "") == "head-to-head")][0]) as $s | if $s == null then null else (($s.events // []) | length) as $n | ([$s.events[]? | .competitors as $cs | select([$cs[] | select((((.team.id|tostring)==$hid) or ((.team.abbreviation? // "")==$habbr))) | .winner] | any)] | length) as $w | ([$s.events[]? | .competitors as $cs | select([$cs[] | select((((.team.id|tostring)!=$hid) and ((.team.abbreviation? // "")!=$habbr))) | .winner] | any)] | length) as $l | {n: $n, w: $w, d: ($n - $w - $l), l: $l, last: (((($s.events // []) | .[0]) as $e | if $e == null then null else {hs: ([$e.competitors[]? | select(.homeAway=="home") | .score][0] // null), as: ([$e.competitors[]? | select(.homeAway=="away") | .score][0] // null), won: ([$e.competitors[]? | select((((.team.id|tostring)==$hid) or ((.team.abbreviation? // "")==$habbr))) | .winner] | any)} end)), list: ([($s.events // [])[]? | {d: (.date[0:10] // ""), hs: (([.competitors[]? | select(.homeAway=="home") | .score][0]) // null), a: (([.competitors[]? | select(.homeAway=="away") | .score][0]) // null), w: ([.competitors[]? | select((((.team.id|tostring)==$hid) or ((.team.abbreviation? // "")==$habbr))) | .winner] | any)}] | .[0:5])} end)}')
     if [ -n "$OUT" ] && [ "$OUT" != "null" ]; then
       printf '%s\n' "$OUT" > "$F.tmp" && mv "$F.tmp" "$F"
       printf '%s\n' "$OUT" > "$C/current.tmp" && mv "$C/current.tmp" "$C/current.json"
@@ -1830,13 +1830,13 @@ let bannerScript="""    HL="""+sh(heroMatch==null?"":(heroMatch.home==null?"":(h
       if ! dims_ok "$B/$f"; then
         p=$(echo "$f" | tr '-' '/')
         t="$B/.$f.$$.tmp"
-        if curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 -fsm 10 "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=160&h=160" -o "$t" 2>/dev/null && [ -s "$t" ]; then mv "$t" "$B/$f"; else rm -f "$t"; [ -s ~/.cache/espn-logos/soccer/$f ] && cp ~/.cache/espn-logos/soccer/$f "$B/$f"; fi
+        if curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 -fsm 20 "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=160&h=160" -o "$t" 2>/dev/null && [ -s "$t" ]; then mv "$t" "$B/$f"; else rm -f "$t"; [ -s ~/.cache/espn-logos/soccer/$f ] && cp ~/.cache/espn-logos/soccer/$f "$B/$f"; fi
       fi
     done
     find "$B" -type f -mtime +60 -delete 2>/dev/null
     printf 'ok'
 """
-source bannerLogos=cmd("bash -c ${sh(bannerScript)}")every 1h timeout 60s
+source bannerLogos=cmd("bash -c ${sh(bannerScript)}")every 1h timeout 60s status
 let prefetchScript="""    NEXT="""+sh(prefetchArg)+""";
     [ -n "$NEXT" ] || { printf 'ok'; exit 0; }
     C=~/.cache/espn-odds
@@ -1852,12 +1852,12 @@ let prefetchScript="""    NEXT="""+sh(prefetchArg)+""";
         SV=$(jq -r '.sv // 0' "$F" 2>/dev/null)
         if [ -n "$TS" ] && [ "$TS" != "null" ] && [ "$HV" = "1" ] && [ "$SV" = "3" ] && [ $((NOW-TS)) -lt 21600 ]; then continue; fi
       fi
-      OUT=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 5 --retry 0 -fsm 10 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$LG/summary?event=$RAW" 2>/dev/null | jq -c --arg lg "$LG" --arg id "$RAW" --argjson ts "$NOW" --arg hid "" --arg habbr "$HABBR" 'def dec: ((tostring) | if startswith("+") then .[1:] else . end | (try tonumber catch null)) as $n | if $n == null or $n == 0 then null elif $n > 0 then 1 + ($n / 100) else 1 + (100 / (0 - $n)) end; def O: ([.odds[]? | select(. != null and .moneyline != null)][0]) as $o | if $o == null then null else {h: (($o.moneyline.home.close.odds // $o.moneyline.home.open.odds // $o.homeTeamOdds.moneyLine // null) | dec), d: (($o.moneyline.draw.close.odds // $o.moneyline.draw.open.odds // $o.drawOdds.moneyLine // null) | dec), a: (($o.moneyline.away.close.odds // $o.moneyline.away.open.odds // $o.awayTeamOdds.moneyLine // null) | dec), ho: (($o.moneyline.home.open.odds // null) | dec), do: (($o.moneyline.draw.open.odds // null) | dec), ao: (($o.moneyline.away.open.odds // null) | dec), tot: (($o.total.over.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tov: ($o.total.over.close.odds | dec), tun: (($o.total.under.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tuv: ($o.total.under.close.odds | dec), sph: (($o.pointSpread.home.close.line // "") | (try tonumber catch null)), sphv: ($o.pointSpread.home.close.odds | dec), spa: (($o.pointSpread.away.close.line // "") | (try tonumber catch null)), spav: ($o.pointSpread.away.close.odds | dec)} end; {id: ($lg + ":" + $id), ts: $ts, date: (.header.competitions[0].date? // null), at: ((.header.competitions[0].date? // "") | sub("Z$"; ":00Z") | (try fromdateiso8601 catch null)), odds: O, hv: 1, sv: 3, state: (.header.competitions[0].status.type.state // null), info: {venue: (.gameInfo.venue.fullName? // null), city: (.gameInfo.venue.address.city? // null), attendance: (.gameInfo.attendance? // null), referee: ((.gameInfo.referee.displayName? // .gameInfo.referee.name?) // null)}, stats: ([.boxscore.teams[]? | {team: (.team.abbreviation // ""), st: [.statistics[]? | {l: (.label // .name // ""), v: (.displayValue // (.value|tostring))}][0:12]}] // []), leaders: ([.leaders[]? | {t:(.team.abbreviation//""), n:(.name//.displayName//""), l:[(.leaders//[])[]? | {n:(.athlete.displayName//.fullName//""), v:(.displayValue//""), s:(.shortDisplayName//"")}][0:3]}][0:4]//[]), injuries: ([.injuries[]? | {t:(.team.abbreviation//""), n:(.athlete.displayName//""), s:(.status//""), d:(.details//"")}][0:6]//[]), events: ([.commentary[]? | select((.play.type.type // "") | test("goal|card|substitution|penalty")) | {m: (.time.displayValue // ""), x: (.text // "")}][0:8] // []), lineups: ([.rosters[]? | {t: (.team.abbreviation // ""), f: (.formation // ""), p: [(.roster // [])[]? | select(.starter == true) | {n: (.athlete.displayName // ""), j: (.jersey // "")}][0:11]}] // []), news: ([.news.articles[]? | {h: (.headline // ""), d: (.description // "")}][0:2] // []), h2h: (([.seasonseries[]? | select((.type? // "") == "head-to-head")][0]) as $s | if $s == null then null else (($s.events // []) | length) as $n | ([$s.events[]? | .competitors as $cs | select([$cs[] | select((((.team.id|tostring)==$hid) or ((.team.abbreviation? // "")==$habbr))) | .winner] | any)] | length) as $w | ([$s.events[]? | .competitors as $cs | select([$cs[] | select((((.team.id|tostring)!=$hid) and ((.team.abbreviation? // "")!=$habbr))) | .winner] | any)] | length) as $l | {n: $n, w: $w, d: ($n - $w - $l), l: $l, last: (((($s.events // []) | .[0]) as $e | if $e == null then null else {hs: ([$e.competitors[]? | select(.homeAway=="home") | .score][0] // null), as: ([$e.competitors[]? | select(.homeAway=="away") | .score][0] // null), won: ([$e.competitors[]? | select((((.team.id|tostring)==$hid) or ((.team.abbreviation? // "")==$habbr))) | .winner] | any)} end)), list: ([($s.events // [])[]? | {d: (.date[0:10] // ""), hs: (([.competitors[]? | select(.homeAway=="home") | .score][0]) // null), a: (([.competitors[]? | select(.homeAway=="away") | .score][0]) // null), w: ([.competitors[]? | select((((.team.id|tostring)==$hid) or ((.team.abbreviation? // "")==$habbr))) | .winner] | any)}] | .[0:5])} end)}')
+      OUT=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 0 -fsm 20 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$LG/summary?event=$RAW" 2>/dev/null | jq -c --arg lg "$LG" --arg id "$RAW" --argjson ts "$NOW" --arg hid "" --arg habbr "$HABBR" 'def dec: ((tostring) | if startswith("+") then .[1:] else . end | (try tonumber catch null)) as $n | if $n == null or $n == 0 then null elif $n > 0 then 1 + ($n / 100) else 1 + (100 / (0 - $n)) end; def O: ([.odds[]? | select(. != null and .moneyline != null)][0]) as $o | if $o == null then null else {h: (($o.moneyline.home.close.odds // $o.moneyline.home.open.odds // $o.homeTeamOdds.moneyLine // null) | dec), d: (($o.moneyline.draw.close.odds // $o.moneyline.draw.open.odds // $o.drawOdds.moneyLine // null) | dec), a: (($o.moneyline.away.close.odds // $o.moneyline.away.open.odds // $o.awayTeamOdds.moneyLine // null) | dec), ho: (($o.moneyline.home.open.odds // null) | dec), do: (($o.moneyline.draw.open.odds // null) | dec), ao: (($o.moneyline.away.open.odds // null) | dec), tot: (($o.total.over.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tov: ($o.total.over.close.odds | dec), tun: (($o.total.under.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tuv: ($o.total.under.close.odds | dec), sph: (($o.pointSpread.home.close.line // "") | (try tonumber catch null)), sphv: ($o.pointSpread.home.close.odds | dec), spa: (($o.pointSpread.away.close.line // "") | (try tonumber catch null)), spav: ($o.pointSpread.away.close.odds | dec)} end; {id: ($lg + ":" + $id), ts: $ts, date: (.header.competitions[0].date? // null), at: ((.header.competitions[0].date? // "") | sub("Z$"; ":00Z") | (try fromdateiso8601 catch null)), odds: O, hv: 1, sv: 3, state: (.header.competitions[0].status.type.state // null), info: {venue: (.gameInfo.venue.fullName? // null), city: (.gameInfo.venue.address.city? // null), attendance: (.gameInfo.attendance? // null), referee: ((.gameInfo.referee.displayName? // .gameInfo.referee.name?) // null)}, stats: ([.boxscore.teams[]? | {team: (.team.abbreviation // ""), st: [.statistics[]? | {l: (.label // .name // ""), v: (.displayValue // (.value|tostring))}][0:12]}] // []), leaders: ([.leaders[]? | {t:(.team.abbreviation//""), n:(.name//.displayName//""), l:[(.leaders//[])[]? | {n:(.athlete.displayName//.fullName//""), v:(.displayValue//""), s:(.shortDisplayName//"")}][0:3]}][0:4]//[]), injuries: ([.injuries[]? | {t:(.team.abbreviation//""), n:(.athlete.displayName//""), s:(.status//""), d:(.details//"")}][0:6]//[]), events: ([.commentary[]? | select((.play.type.type // "") | test("goal|card|substitution|penalty")) | {m: (.time.displayValue // ""), x: (.text // "")}][0:8] // []), lineups: ([.rosters[]? | {t: (.team.abbreviation // ""), f: (.formation // ""), p: [(.roster // [])[]? | select(.starter == true) | {n: (.athlete.displayName // ""), j: (.jersey // "")}][0:11]}] // []), news: ([.news.articles[]? | {h: (.headline // ""), d: (.description // "")}][0:2] // []), h2h: (([.seasonseries[]? | select((.type? // "") == "head-to-head")][0]) as $s | if $s == null then null else (($s.events // []) | length) as $n | ([$s.events[]? | .competitors as $cs | select([$cs[] | select((((.team.id|tostring)==$hid) or ((.team.abbreviation? // "")==$habbr))) | .winner] | any)] | length) as $w | ([$s.events[]? | .competitors as $cs | select([$cs[] | select((((.team.id|tostring)!=$hid) and ((.team.abbreviation? // "")!=$habbr))) | .winner] | any)] | length) as $l | {n: $n, w: $w, d: ($n - $w - $l), l: $l, last: (((($s.events // []) | .[0]) as $e | if $e == null then null else {hs: ([$e.competitors[]? | select(.homeAway=="home") | .score][0] // null), as: ([$e.competitors[]? | select(.homeAway=="away") | .score][0] // null), won: ([$e.competitors[]? | select((((.team.id|tostring)==$hid) or ((.team.abbreviation? // "")==$habbr))) | .winner] | any)} end)), list: ([($s.events // [])[]? | {d: (.date[0:10] // ""), hs: (([.competitors[]? | select(.homeAway=="home") | .score][0]) // null), a: (([.competitors[]? | select(.homeAway=="away") | .score][0]) // null), w: ([.competitors[]? | select((((.team.id|tostring)==$hid) or ((.team.abbreviation? // "")==$habbr))) | .winner] | any)}] | .[0:5])} end)}')
       if [ -n "$OUT" ] && [ "$OUT" != "null" ]; then printf '%s\n' "$OUT" > "$F.tmp" && mv "$F.tmp" "$F"; fi
     done
     printf 'ok'
 """
-source prefetch=cmd("bash -c ${sh(prefetchScript)}")every 1h timeout 120s
+source prefetch=cmd("bash -c ${sh(prefetchScript)}")every 1h timeout 120s status
 source heroOdds=cmd("bash -c ${sh(heroOddsScript)}")every 1h json timeout 20s
 source oddsNow=file("~/.cache/espn-odds/current.json")json
 source h2hNow=file(heroMatch==null?null:"~/.cache/espn-odds/"+(heroMatch.league??"")+"-"+(replace((heroMatch.id??""),(heroMatch.league??"")+":",""))+".json")json
@@ -2364,7 +2364,7 @@ Text{text:"⚽ "+S.matchday+(heroMatch==null?"":" · "+heroDown);style:label;col
 }
 Rule{}
 if healthTxt!=""&&!setupNeeded{
-Text{text:healthShort;padding:4;style:label;color:"#ef4444";align:center;maxLines:1;onTap:{detailMode="";screen()}}
+Text{text:healthShort;padding:4;style:label;color:red;align:center;maxLines:1;onTap:{detailMode="";screen()}}
 }
 if view=="TOP5"{
 Row{
@@ -2569,7 +2569,7 @@ source pmTables = file("~/.cache/espn-standings.json") json
 source pmColors = file("~/.cache/espn-logos/colors.json") json
 source fd = file("~/.cache/espn-fd.json") json
 source fa = file("~/.cache/espn-fd-analysis.json") json
-source faSync = cmd("sh ~/.config/omalauncher/widgets/fd-analysis.sh") every 12h json timeout 120s
+source faSync = cmd("sh ~/.config/omalauncher/widgets/fd-analysis.sh") every 12h json timeout 120s status
 source fmXgSync = cmd("python3 ~/.config/omalauncher/widgets/fotmob_xg.py sync") every 30m json timeout 120s
 source histCal = cmd("python3 ~/.config/omalauncher/widgets/prematch-history.py sync") every 24h json timeout 120s
 source syn = file("~/.cache/prematch-synthesis.json") json
