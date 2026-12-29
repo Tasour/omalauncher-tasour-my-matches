@@ -4,7 +4,9 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WIDGET="${WIDGET:-$HOME/.config/omalauncher/widgets/20-my-matches.owl}"
+[ -f "$WIDGET" ] || WIDGET="$ROOT/widget/my-match.optimized.owl"
 IMPORT="${IMPORT:-$HOME/.config/omalauncher/widgets/football_import.py}"
+[ -f "$IMPORT" ] || IMPORT="$ROOT/scripts/football_import.py"
 OWL_JAR="${OWL_JAR:-/tmp/opencode/owl.jar}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT

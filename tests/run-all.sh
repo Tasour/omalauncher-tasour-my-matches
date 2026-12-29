@@ -4,6 +4,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 IMPORT="${IMPORT:-$HOME/.config/omalauncher/widgets/football_import.py}"
+[ -f "$IMPORT" ] || IMPORT="$ROOT/scripts/football_import.py"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
