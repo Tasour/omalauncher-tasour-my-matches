@@ -151,15 +151,23 @@ function fetchUnderstat(league, year) {
   try {
     fs.mkdirSync(US_CACHE, { recursive: true });
     const txt = execFileSync('curl', [
-      '-fsSL', '--compressed', '--max-time', '30',
+      '--proto', '=https', '--max-redirs', '0', '--max-filesize', '25165824',
+      '-fsSL', '--compressed', '--connect-timeout', '5', '--max-time', '30',
       '-A', 'Mozilla/5.0',
       '-H', 'X-Requested-With: XMLHttpRequest',
       '-H', `Referer: https://understat.com/league/${league}/${year}`,
       `https://understat.com/getLeagueData/${league}/${year}`
-    ], { encoding: 'utf8', maxBuffer: 24 * 1024 * 1024, timeout: 40000 });
+    ], { encoding: 'utf8', maxBuffer: 26 * 1024 * 1024, timeout: 40000 });
     let parsed;
     try { parsed = JSON.parse(txt); } catch (_) { return cached; }
-    fs.writeFileSync(p, txt);
+    if (!parsed || typeof parsed !== 'object') return cached;
+    const usTmp = `${p}.${process.pid}.tmp`;
+    try {
+      fs.writeFileSync(usTmp, txt);
+      fs.renameSync(usTmp, p);
+    } catch (_) {
+      try { fs.unlinkSync(usTmp); } catch (_) {}
+    }
     return parsed;
   } catch (_) {
     return cached;
@@ -419,7 +427,9 @@ function fetchNationalShots() {
     for (const g of (espnByLeague[lg] || [])) {
       if (!g || g.state !== 'post' || !g.at || !g.id) continue;
       if (!((g.home && focus.has(g.home.abbr)) || (g.away && focus.has(g.away.abbr)))) continue;
-      if (natShots.matches[g.id]) continue;
+      const prev = natShots.matches[g.id];
+      if (prev && !prev.missing) continue;
+      if (prev && prev.missing && Date.now() / 1000 - Number(prev.missingAt || 0) < 6 * 3600) continue;
       candidates.push(g);
     }
   }
@@ -435,7 +445,7 @@ function fetchNationalShots() {
     try {
       txt = execFileSync('curl', ['--proto', '=https', '--max-redirs', '0', '--max-filesize', '2097152', '--connect-timeout', '5', '-fsSL', '--compressed', '--max-time', '8', url], { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, timeout: 10000 });
     } catch (_) {
-      natShots.matches[g.id] = { missing: true };
+      natShots.matches[g.id] = { missing: true, missingAt: Math.floor(Date.now() / 1000) };
       fetched++;
       continue;
     }

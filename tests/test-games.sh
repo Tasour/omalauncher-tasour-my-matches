@@ -1,154 +1,159 @@
 #!/usr/bin/env bash
-# Offline regression tests for the my-match data path.
+# Offline regression tests for the shared football importer (games path).
 set -euo pipefail
 
-GAMES="${1:?usage: test-games.sh games.sh widget.owl [live.sh]}"
-WIDGET="${2:?widget path}"
-LIVE="${3:-}"
+IMPORT="${1:?usage: test-games.sh football_import.py}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 FIXTURES="$ROOT/tests/fixtures"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-export HOME="$TMP/home"
-mkdir -p "$HOME"
-export FIXTURES
 export PATH="$ROOT/tests/bin:$PATH"
-export MOCK_LOG="$TMP/curl.log"
-OUT="$TMP/out.json"
+export FIXTURES
+unset MOCK_MODE MOCK_INVALID MOCK_LOGO
 
-run_games() {
-  : >"$MOCK_LOG"
-  MOCK_INVALID="${MOCK_INVALID:-0}" bash "$GAMES" >"$OUT" 2>"$TMP/err"
-}
 pass() { printf 'PASS %s\n' "$1"; }
 fail() {
   printf 'FAIL %s\n' "$1"
-  tail -8 "$TMP/err" 2>/dev/null || true
+  tail -8 "$TMP"/err* 2>/dev/null || true
   exit 1
 }
+new_home() {
+  local home="$TMP/$1"
+  rm -rf "$home"
+  mkdir -p "$home/.cache"
+  printf '%s' "$home"
+}
+run_games() {
+  local home=$1; shift
+  HOME="$home" MOCK_LOG="$TMP/curl.log" python3 "$IMPORT" games "$@" >"$TMP/out.json" 2>"$TMP/err"
+}
+meta_ok() { [ -s "$1" ] && jq -e '.v == 1 and .ttl > 0 and .exp > .at' "$1" >/dev/null 2>&1; }
 assert_match() {
-  jq -e --arg a "$2" 'length > 0 and ([.[] | .home.abbr, .away.abbr] | index($a) != null)' "$OUT" >/dev/null 2>&1 ||
+  jq -e --arg a "$2" 'length > 0 and ([.[] | .home.abbr, .away.abbr] | index($a) != null)' "$TMP/out.json" >/dev/null 2>&1 ||
     fail "$1"
 }
 
 # --- static guards -----------------------------------------------------------
-grep -q 'has("events") or has("leagues")' "$GAMES" || fail "games fetch validates the ESPN response"
-grep -q 'SIG=.*WANTLG' "$GAMES" || fail "SIG includes WANTLG"
-grep -q '! -s "$f"' "$GAMES" || fail "empty monthly cache entries are refetched"
-grep -Fq ',t.leagues??[],[t.league]' "$WIDGET" || fail "favLg falls back when a team has no league"
-grep -q '+sh(favStr)+' "$WIDGET" || fail "favStr goes through sh()"
-grep -q '+sh(favLg)+' "$WIDGET" || fail "favLg goes through sh()"
+grep -q -- '--max-filesize' "$IMPORT" || fail "HTTP fetch must bound response size"
+grep -q -- '--max-redirs' "$IMPORT" || fail "HTTP fetch must forbid redirects"
+grep -q 'scoreboard_validator' "$IMPORT" || fail "scoreboard responses must be validated"
+grep -q 'def key_lock' "$IMPORT" || fail "shared cache locks are missing"
 pass "static guards"
 
-# --- full league list (fallback) --------------------------------------------
-export TEST_FAVSTR="LYON"
-export TEST_FAVTID=""
-export TEST_FAVNOTID=""
-export TEST_FAVLG=""
-run_games || fail "games should succeed with the full league list"
-assert_match "full list finds LYON" "LYON"
-jq -e '.v == 1 and .exp > .at' "$HOME/.cache/espn-games.json.meta" >/dev/null 2>&1 ||
-  fail "games cache lacks metadata"
-if find "$HOME/.cache/espn-logos/soccer" -name '.*.tmp' -o -name '.*.lock' 2>/dev/null | grep -q .; then
-  fail "logo downloads left a temp file or lock"
-fi
-pass "full list finds LYON"
+# --- full league fallback and metadata --------------------------------------
+H=$(new_home full)
+: >"$TMP/curl.log"
+run_games "$H" --want ARS || fail "games should succeed with the full league list"
+assert_match "full list finds ARS" "ARS"
+meta_ok "$H/.cache/espn-games.json.meta" || fail "games cache lacks metadata"
+[ -s "$H/.cache/football-health.json" ] || fail "health metadata was not written"
+if find "$H/.cache" -name '*.tmp' -print -quit | grep -q .; then fail "games left a temp file"; fi
+pass "full list finds ARS"
 
-# --- atomic crest download --------------------------------------------------
-export MOCK_LOGO=1
-LOGO="$HOME/.cache/espn-logos/soccer"
-rm -rf "$LOGO"
+# --- atomic crest download and stale cleanup --------------------------------
+H=$(new_home crest)
+LOGO="$H/.cache/espn-logos/soccer"
 mkdir -p "$LOGO/.stale.lock"
 touch -d '20 minutes ago' "$LOGO/.stale.lock"
 printf 'x' >"$LOGO/.stale.tmp"
 touch -d '20 minutes ago' "$LOGO/.stale.tmp"
-run_games || fail "games should download a crest"
+MOCK_LOGO=1 MOCK_LOG="$TMP/curl.log" HOME="$H" python3 "$IMPORT" games --want ARS >"$TMP/out.json" 2>"$TMP/err" ||
+  fail "games should download a crest"
 find "$LOGO" -name '*.png' | grep -q . || fail "crest was not stored"
-find "$LOGO" \( -name '.*.tmp' -o -name '.*.lock' \) | grep -q . &&
-  fail "temp file or lock left after a crest download"
-unset MOCK_LOGO
+[ ! -e "$LOGO/.stale.lock" ] && [ ! -e "$LOGO/.stale.tmp" ] || fail "stale crest residue was not cleaned"
+if find "$LOGO" \( -name '.*.tmp' -o -name '.*.lock' \) | grep -q .; then
+  fail "crest download left a temp file or lock"
+fi
 pass "crests download atomically"
 
 # --- dynamic league list -----------------------------------------------------
-export TEST_FAVLG="fra.1"
-run_games || fail "games should succeed with the dynamic list"
-assert_match "dynamic list finds LYON" "LYON"
-pass "dynamic list finds LYON"
-
-export TEST_FAVSTR="ARS"
-export TEST_FAVLG="eng.1"
-run_games || fail "games should succeed for eng.1"
+H=$(new_home dyn)
+run_games "$H" --want LYON --want-lg fra.1 || fail "games with fra.1 failed"
+assert_match "fra.1 finds LYON" "LYON"
+run_games "$H" --want ARS --want-lg eng.1 || fail "games with eng.1 failed"
 assert_match "eng.1 finds ARS" "ARS"
-pass "eng.1 finds ARS"
+pass "dynamic league lists work"
 
-# --- an invalid response must not poison the cache ---------------------------
-export TEST_FAVSTR="LYON"
-export TEST_FAVLG="fra.1"
-rm -rf "$HOME/.cache/espn-games.json" "$HOME/.cache/espn-games.sig" "$HOME/.cache/espn-games-months"
-if MOCK_INVALID=1 run_games; then fail "an invalid ESPN response should fail the source"; fi
-if find "$HOME/.cache/espn-games-months" -name '*.ok' -type f 2>/dev/null | grep -q .; then
-  fail "an invalid response wrote a monthly cache .ok"
-fi
-pass "invalid response does not poison the cache"
+# --- invalid responses never poison caches ----------------------------------
+H=$(new_home invalid)
+if MOCK_INVALID=1 run_games "$H" --want LYON --want-lg fra.1; then fail "invalid response must fail cold"; fi
+if find "$H/.cache" -name 'espn-*.json' -print -quit | grep -q .; then fail "invalid response wrote an output cache"; fi
+if find "$H/.cache" -name '*.tmp' -print -quit | grep -q .; then fail "invalid response left a temp file"; fi
+run_games "$H" --want LYON --want-lg fra.1 || fail "valid response after invalid one should succeed"
+assert_match "recovery after invalid response" "LYON"
+pass "invalid response does not poison cache"
 
-run_games || fail "a valid response after an invalid one should succeed"
-assert_match "cache recovers after an invalid response" "LYON"
-pass "cache recovers after an invalid response"
-
-# --- transient failures: 429, 5xx, offline, truncated JSON -----------------
-export TEST_FAVSTR="LYON"
-export TEST_FAVLG="fra.1"
-for mode in 429 500 offline trunc; do
-  rm -rf "$HOME/.cache/espn-games.json" "$HOME/.cache/espn-games.json.meta" \
-    "$HOME/.cache/espn-games.sig" "$HOME/.cache/espn-games-months"
-  export MOCK_MODE="$mode"
-  if run_games; then fail "MOCK_MODE=$mode should fail"; fi
-  if find "$HOME/.cache/espn-games-months" -name '*.ok' 2>/dev/null | grep -q .; then
-    fail "MOCK_MODE=$mode wrote a monthly .ok"
+# --- transient failures cold => failure, no poisoned cache ------------------
+for mode in 429 500 503 offline trunc big; do
+  H=$(new_home "trans-$mode")
+  if MOCK_MODE=$mode run_games "$H" --want LYON --want-lg fra.1; then fail "MOCK_MODE=$mode should fail cold"; fi
+  if find "$H/.cache" -name 'espn-games.json*' -print -quit | grep -q .; then
+    fail "MOCK_MODE=$mode wrote a games cache"
   fi
 done
-unset MOCK_MODE
-pass "429/5xx/offline/truncated do not poison the cache"
+pass "429/5xx/offline/truncated/oversized fail cleanly"
 
-run_games || fail "recovery after transient failures"
-assert_match "recovery after transient failures" "LYON"
-rm -rf "$HOME/.cache/espn-games-months"
-export MOCK_MODE=offline
-run_games || fail "offline should fall back to a valid cache"
-assert_match "offline serves the cache" "LYON"
-unset MOCK_MODE
-pass "offline serves the cache"
+# --- stale raw cache serves offline, health records fallback ----------------
+H=$(new_home offline)
+run_games "$H" --want LYON --want-lg fra.1 || fail "offline warm-up failed"
+AT=$(jq -r '.at' "$H/.cache/espn-games.json.meta")
+# expire output and raw metadata to force the fallback path
+for f in "$H/.cache/espn-games.json.meta" "$H/.cache/football-raw/scoreboard"/*/*.json.meta; do
+  [ -f "$f" ] && jq '.exp=1' "$f" >"$f.t" && mv "$f.t" "$f"
+done
+MOCK_MODE=offline run_games "$H" --want LYON --want-lg fra.1 || fail "offline must fall back to raw cache"
+assert_match "offline serves stale cache" "LYON"
+[ "$AT" = "$(jq -r '.at' "$H/.cache/espn-games.json.meta")" ] || fail "offline fallback refreshed output timestamp"
+jq -e '.games.ok == true and .games.fallback == true and .games.stale == true' "$H/.cache/football-health.json" >/dev/null ||
+  fail "health did not record cache fallback"
+pass "offline cache fallback and health"
 
-# --- SIG must change when the league list changes ---------------------------
-export TEST_FAVSTR="LYON"
-export TEST_FAVLG="fra.1"
-run_games || fail "fra.1 run"
-SIG1=$(cat "$HOME/.cache/espn-games.sig")
-export TEST_FAVLG="eng.1"
-run_games || fail "eng.1 run"
-SIG2=$(cat "$HOME/.cache/espn-games.sig")
+# --- fresh output cache avoids any network call -----------------------------
+H=$(new_home cachehit)
+run_games "$H" --want LYON --want-lg fra.1 || fail "cache-hit warm-up failed"
+: >"$TMP/curl.log"
+MOCK_MODE=offline run_games "$H" --want LYON --want-lg fra.1 || fail "fresh output cache should be served"
+[ ! -s "$TMP/curl.log" ] || fail "fresh output cache still made network calls"
+pass "output cache short-circuits network"
+
+# --- raw month cache is shared and immutable for past months ---------------
+H=$(new_home share)
+: >"$TMP/curl.log"
+run_games "$H" --want LYON --want-lg fra.1 || fail "raw warm-up failed"
+N1=$(grep -c 'scoreboard' "$TMP/curl.log" || true)
+: >"$TMP/curl.log"
+run_games "$H" --want LYON --want-lg fra.1 || fail "raw second run failed"
+N2=$(grep -c 'scoreboard' "$TMP/curl.log" || true)
+[ "$N2" -le 1 ] || fail "second run refetched scoreboards ($N1 -> $N2)"
+pass "shared raw scoreboard cache"
+
+# --- SIG changes with league list -------------------------------------------
+H=$(new_home sig)
+run_games "$H" --want LYON --want-lg fra.1 || fail "sig run 1 failed"
+SIG1=$(cat "$H/.cache/espn-games.sig")
+run_games "$H" --want LYON --want-lg eng.1 || fail "sig run 2 failed"
+SIG2=$(cat "$H/.cache/espn-games.sig")
 [ "$SIG1" != "$SIG2" ] || fail "SIG must change with WANTLG"
-pass "SIG changes with WANTLG"
+jq -e --arg s "$SIG2" '.sig == $s' "$H/.cache/espn-games.json.meta" >/dev/null || fail "output meta lacks current signature"
+pass "SIG tracks league list"
 
-# --- sh() quoting: a quote in the value must not run code -------------------
+# --- CLI quoting: quotes in values cannot execute code ----------------------
+H=$(new_home inject)
 PWN="$TMP/pwned"
-export TEST_FAVSTR="LYON'; touch $PWN; echo '"
-export TEST_FAVLG=""
-run_games || true
-[ ! -e "$PWN" ] || fail "sh() quoting allowed code execution"
-pass "sh() quoting blocks injection"
+run_games "$H" --want "LYON'; touch $PWN; echo '" --want-lg fra.1 || true
+[ ! -e "$PWN" ] || fail "favourite value was interpreted by a shell"
+pass "values are not reinterpreted by a shell"
 
 # --- live gate: no live match, no network call ------------------------------
-if [ -n "$LIVE" ]; then
-  mkdir -p "$HOME/.cache"
-  printf '[]' >"$HOME/.cache/espn-live-index.json"
-  rm -f "$HOME/.cache/espn-live.json"
-  : >"$MOCK_LOG"
-  bash "$LIVE" >"$TMP/live.out" 2>"$TMP/live.err" || fail "live source should exit 0 with no live match"
-  if grep -q 'site.api.espn.com' "$MOCK_LOG"; then fail "live source made a network call with no live match"; fi
-  jq -e '(.items // []) | length == 0' "$TMP/live.out" >/dev/null 2>&1 || fail "live output should be empty"
-  pass "live gate makes no call when no match is live"
-fi
+H=$(new_home live)
+mkdir -p "$H/.cache"
+printf '[]' >"$H/.cache/espn-live-index.json"
+: >"$TMP/curl.log"
+HOME="$H" MOCK_LOG="$TMP/curl.log" python3 "$IMPORT" live --want LYON >"$TMP/live.json" 2>"$TMP/err" ||
+  fail "live should exit 0 with no candidate"
+if grep -q 'site.api.espn.com' "$TMP/curl.log"; then fail "live made a network call without candidate"; fi
+jq -e '(.items // []) | length == 0' "$TMP/live.json" >/dev/null 2>&1 || fail "idle live output must be empty"
+pass "live gate makes no call when idle"
 
 printf 'ALL TESTS PASSED\n'

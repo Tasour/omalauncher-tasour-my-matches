@@ -1,4 +1,4 @@
-import csv, json, os, re, sys, unicodedata, urllib.request, datetime, difflib, math
+import csv, json, os, re, sys, tempfile, unicodedata, urllib.request, datetime, difflib, math
 from pathlib import Path
 home=Path.home(); cache=home/'.cache/fd'; cache.mkdir(parents=True,exist_ok=True)
 teams=[]
@@ -59,6 +59,33 @@ def xpts(h,a):
             elif i==j:dw+=p
             else:aw+=p
     return round(3*hw+dw,2)
+def atomic_write(path, data):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix='.' + path.name + '.', suffix='.tmp', dir=str(path.parent))
+    try:
+        with os.fdopen(fd, 'wb') as fh:
+            fh.write(data)
+        os.replace(tmp, path)
+    finally:
+        try:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+        except OSError:
+            pass
+
+def download_csv(url, dest):
+    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0', 'Accept': 'text/csv,*/*'})
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        body = resp.read(4 * 1024 * 1024 + 1)
+    if len(body) > 4 * 1024 * 1024:
+        raise ValueError('CSV too large')
+    head = body[:4096].decode('utf-8-sig', 'ignore')
+    first = head.splitlines()[0] if head.splitlines() else ''
+    if 'Date' not in first or 'HomeTeam' not in first or 'AwayTeam' not in first:
+        raise ValueError('unexpected CSV header')
+    atomic_write(dest, body)
+
 out={'updated':int(now.timestamp()),'season':f'{sy}/{str(sy+1)[-2:]}','teams':{}}
 seasons=[code, f'{(sy-1)%100:02d}{sy%100:02d}']
 for lg,div in LEAGUES.items():
@@ -69,10 +96,11 @@ for lg,div in LEAGUES.items():
         f=cache/f'{season}-{div}.csv'
         if not f.exists() or now.timestamp()-f.stat().st_mtime>172800:
             try:
-                req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0'})
-                f.write_bytes(urllib.request.urlopen(req,timeout=20).read())
+                download_csv(url, f)
             except Exception as e:
-                print('fetch failed',season,div,e,file=sys.stderr); continue
+                print('fetch failed',season,div,e,file=sys.stderr)
+                if not f.exists():
+                    continue
         with f.open(newline='',encoding='utf-8-sig') as fh:
             for r in csv.DictReader(fh):
                 hg=num(r.get('HxG')); ag=num(r.get('AxG'))
@@ -167,5 +195,5 @@ for key,names in aliases.items():
 for m in list(out['by_name'].values()):
     if m.get('name'): out['by_name'].setdefault(fold(m['name']),m)
 out['by_name'].setdefault('atletico','atletico madrid')
-(home/'.cache/espn-fd.json').write_text(json.dumps(out,separators=(',',':')))
+atomic_write(home/'.cache/espn-fd.json', json.dumps(out,separators=(',',':')).encode('utf-8'))
 print(json.dumps({'teams':len(out['teams']),'season':out['season']}))

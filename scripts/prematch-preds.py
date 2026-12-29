@@ -21,6 +21,8 @@ import json
 import math
 import os
 import sys
+import tempfile
+import time
 import urllib.request
 from collections import Counter
 
@@ -57,10 +59,30 @@ def load(path, default):
 
 def dump(path, obj):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
-    os.replace(tmp, path)
+    fd, tmp = tempfile.mkstemp(prefix="." + os.path.basename(path) + ".", suffix=".tmp",
+                               dir=os.path.dirname(path) or ".")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(tmp, path)
+    finally:
+        try:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+        except OSError:
+            pass
+
+SUMMARY_TTL = 6 * 3600
+
+def _summary_cache_ok(path):
+    try:
+        st = os.stat(path)
+        if time.time() - st.st_mtime > SUMMARY_TTL:
+            return None
+        data = load(path, None)
+        return data if isinstance(data, dict) and data else None
+    except Exception:
+        return None
 
 
 def pois(lam, k):
@@ -213,15 +235,22 @@ def actual_for(snap, games, extra, fd, hist=None):
 def fetch_summary(league, rawid):
     safe = (str(league) + "-" + str(rawid)).replace("/", "_").replace(":", "-")
     path = os.path.join(STATS_DIR, safe + ".json")
-    if os.path.exists(path):
-        return load(path, {})
+    cached = _summary_cache_ok(path)
+    if cached is not None:
+        return cached
+    stale = load(path, None)
+    if not isinstance(stale, dict):
+        stale = {}
     url = "https://site.api.espn.com/apis/site/v2/sports/soccer/" + str(league) + "/summary?event=" + str(rawid)
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "omalauncher-apres-match/1.0"})
+        req = urllib.request.Request(url, headers={"User-Agent": "omalauncher-apres-match/1.0",
+                                                  "Accept": "application/json"})
         with urllib.request.urlopen(req, timeout=15) as r:
             d = json.load(r)
+        if not isinstance(d, dict) or not d:
+            raise ValueError("empty summary")
     except Exception:
-        d = {}
+        return stale
     dump(path, d)
     return d
 

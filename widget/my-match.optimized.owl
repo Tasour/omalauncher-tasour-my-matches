@@ -1,1523 +1,39 @@
 widget"My Matches – Football"{
 size:6x4
 minSize:5x4
-meta{description:"Live football scores, standings and fixtures for your favourite clubs and national teams — matchday browsing, rivals, Europe tabs, Top-5 leagues, odds and match reminders (ESPN).";version:"5.22.10";license:"MIT";category:"sport";owl:16}
+meta{description:"Live football scores, standings and fixtures for your favourite clubs and national teams — matchday browsing, rivals, Europe tabs, Top-5 leagues, odds and match reminders (ESPN).";version:"5.23.0";license:"MIT";category:"sport";owl:16}
 requires{pacman:["curl","jq","perl","imagemagick"]}
 let favStr=join(myTeams.map(t=>(t.abbr??"")).filter(a=>a!=""&&!contains(a,",")&&!contains(a,"\n")&&!contains(a,"\r")).take(5),",")
 let favTid=join(myTeams.map(t=>(t.tid??"")).filter(a=>a!=""&&!contains(a,",")&&!contains(a,"\n")&&!contains(a,"\r")).take(5),",")
 let favNoTid=join(myTeams.map(t=>(t.tid??"")==""?(t.abbr??""):"").filter(a=>a!=""&&!contains(a,",")&&!contains(a,"\n")&&!contains(a,"\r")).take(5),",")
 let favLg=count(myTeams)>0?join(unique(flatten(myTeams.map(t=>flatten([(teamsDb.out??[]).filter(d=>d.key==(t.key??((t.abbr??"")+":"+(t.kind??"c")))).map(d=>d.leagues??[]).first??[],t.leagues??[],[t.league]])))).filter(l=>l!=null&&l!=""&&!contains(l,",")&&!contains(l,"\n")&&!contains(l,"\r")),","):""
-let gamesScript="""    set -o pipefail
-    tmp=$(mktemp -d /tmp/espn.XXXXXX)
-    cleanup() {
-      rc=$?
-      trap - EXIT INT TERM
-      kill $(jobs -p) 2>/dev/null
-      case "$tmp" in /tmp/espn.*) rm -rf -- "$tmp";; esac
-      exit $rc
-    }
-    trap cleanup EXIT INT TERM
-    j=$(od -An -N1 -tu1 /dev/urandom 2>/dev/null | tr -d ' '); sleep $(( ${j:-0} % 3 ))
-    WANT="""+sh(favStr)+""";
-    WANTID="""+sh(favTid)+""";
-    WANTNOTID="""+sh(favNoTid)+""";
-    WANTLG="""+sh(favLg)+""";
-    if [ -z "$WANT" ] && [ -z "$WANTID" ]; then printf '[]'; rm -rf "$tmp"; exit 0; fi
-    LG=$(printf '%s' "$WANTLG" | tr ',' ' ')
-    if [ -z "$LG" ]; then
-      # fallback : etat persiste ancien sans league, on garde le comportement complet
-      CLUBS="fra.1 fra.2 fra.coupe_de_france eng.fa eng.league_cup esp.copa_del_rey ger.dfb_pokal ita.coppa_italia ned.1 por.1 tur.1 bel.1 sco.1 gre.1 sui.1 aut.1 den.1 nor.1 swe.1 rou.1 cze.1 isr.1 cyp.1 uefa.europa uefa.europa.conf eng.1 esp.1 ger.1 ita.1 uefa.champions"
-      NATS="uefa.nations fifa.worldq.uefa fifa.friendly"
-    else
-      NONNAT=$(printf '%s\n' $LG | grep -Ev '^(uefa\.nations|fifa\.(worldq\.uefa|friendly))$' || true)
-      if [ -n "$NONNAT" ]; then
-        CLUBS=$(printf '%s\n' $NONNAT uefa.champions uefa.europa uefa.europa.conf | awk 'NF && !seen[$0]++' | tr '\n' ' ')
-        case " $NONNAT " in *" fra.1 "*|*" fra.2 "*) CLUBS="$CLUBS fra.coupe_de_france";; esac
-        case " $NONNAT " in *" eng.1 "*) CLUBS="$CLUBS eng.fa eng.league_cup";; esac
-        case " $NONNAT " in *" esp.1 "*) CLUBS="$CLUBS esp.copa_del_rey";; esac
-        case " $NONNAT " in *" ger.1 "*) CLUBS="$CLUBS ger.dfb_pokal";; esac
-        case " $NONNAT " in *" ita.1 "*) CLUBS="$CLUBS ita.coppa_italia";; esac
-      else
-        CLUBS=""
-      fi
-      NATS=""
-      case " $LG " in
-        *" uefa.nations "*|*" fifa.worldq.uefa "*|*" fifa.friendly "*)
-          NATS=$(printf '%s\n' $LG uefa.nations fifa.worldq.uefa fifa.friendly | awk 'NF && !seen[$0]++' | tr '\n' ' ') ;;
-      esac
-    fi
-    tagof() {
-      if [ "$1" = "fra.1" ]; then printf 'L1'
-      elif [ "$1" = "fra.2" ]; then printf 'L2'
-      elif [ "$1" = "fra.coupe_de_france" ]; then printf 'CDF'
-      elif [ "$1" = "eng.fa" ]; then printf 'FA'
-      elif [ "$1" = "eng.league_cup" ]; then printf 'LC'
-      elif [ "$1" = "esp.copa_del_rey" ]; then printf 'CDR'
-      elif [ "$1" = "ger.dfb_pokal" ]; then printf 'DFB'
-      elif [ "$1" = "ita.coppa_italia" ]; then printf 'CI' 
-      elif [ "$1" = "ned.1" ]; then printf 'NED'
-      elif [ "$1" = "por.1" ]; then printf 'POR'
-      elif [ "$1" = "tur.1" ]; then printf 'TUR'
-      elif [ "$1" = "bel.1" ]; then printf 'BEL'
-      elif [ "$1" = "sco.1" ]; then printf 'SCO'
-      elif [ "$1" = "gre.1" ]; then printf 'GRE'
-      elif [ "$1" = "sui.1" ]; then printf 'SUI'
-      elif [ "$1" = "aut.1" ]; then printf 'AUT'
-      elif [ "$1" = "den.1" ]; then printf 'DEN'
-      elif [ "$1" = "nor.1" ]; then printf 'NOR'
-      elif [ "$1" = "swe.1" ]; then printf 'SWE'
-      elif [ "$1" = "rou.1" ]; then printf 'ROU'
-      elif [ "$1" = "cze.1" ]; then printf 'CZE'
-      elif [ "$1" = "isr.1" ]; then printf 'ISR'
-      elif [ "$1" = "cyp.1" ]; then printf 'CYP'
-      elif [ "$1" = "uefa.europa" ]; then printf 'EUR'
-      elif [ "$1" = "uefa.europa.conf" ]; then printf 'CONF'
-      elif [ "$1" = "uefa.champions" ]; then printf 'C1'
-      elif [ "$1" = "uefa.nations" ]; then printf 'NAT'
-      elif [ "$1" = "fifa.worldq.uefa" ]; then printf 'QCM'
-      elif [ "$1" = "fifa.friendly" ]; then printf 'AMI'
-      else printf '%s' "$1"
-      fi
-    }
-    fetch() {
-      lg=$1
-      d=$2
-      tag=$(tagof "$lg")
-      r=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 1 --retry-delay 0 --retry-max-time 20 --retry-connrefused -fsm 25 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null) || return 1
-      printf '%s' "$r" | jq -e 'type == "object" and (has("events") or has("leagues"))' >/dev/null 2>&1 || return 1
-      printf '%s' "$r" | jq -c --arg lg "$lg" --arg tag "$tag" --arg want "$WANT" --arg wantid "$WANTID" --arg wantnotid "$WANTNOTID" '($want | split(",") | map(select(. != ""))) as $wl | ($wantid | split(",") | map(select(. != ""))) as $wlid | ($wantnotid | split(",") | map(select(. != ""))) as $wln | def dec: ((tostring) | if startswith("+") then .[1:] else . end | (try tonumber catch null)) as $n | if $n == null or $n == 0 then null elif $n > 0 then 1 + ($n / 100) else 1 + (100 / (0 - $n)) end; def O: ([.odds[]? | select(. != null and .moneyline != null)][0]) as $o | if $o == null then null else {h: (($o.moneyline.home.close.odds // $o.moneyline.home.open.odds // $o.homeTeamOdds.moneyLine // null) | dec), d: (($o.moneyline.draw.close.odds // $o.moneyline.draw.open.odds // $o.drawOdds.moneyLine // null) | dec), a: (($o.moneyline.away.close.odds // $o.moneyline.away.open.odds // $o.awayTeamOdds.moneyLine // null) | dec), ho: (($o.moneyline.home.open.odds // null) | dec), do: (($o.moneyline.draw.open.odds // null) | dec), ao: (($o.moneyline.away.open.odds // null) | dec), tot: (($o.total.over.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tov: ($o.total.over.close.odds | dec), tun: (($o.total.under.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tuv: ($o.total.under.close.odds | dec), sph: (($o.pointSpread.home.close.line // "") | (try tonumber catch null)), sphv: ($o.pointSpread.home.close.odds | dec), spa: (($o.pointSpread.away.close.line // "") | (try tonumber catch null)), spav: ($o.pointSpread.away.close.odds | dec)} end; def T: {abbr: .team.abbreviation, name: (if .team.abbreviation == "LYON" then "Olympique Lyonnais" else .team.shortDisplayName end), score, winner: (.winner // false), logo: (((.team.logo // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9]+[.]png$") then gsub("/"; "-") else "" end)}; .events[]? | .competitions[0] as $c | {ids: [$c.competitors[]? | .team.id | tostring], abbrs: [$c.competitors[]? | .team.abbreviation]} as $duo | select((($wlid | length) > 0 and ([$duo.ids[] | IN($wlid[])] | any)) or (($wln | length) > 0 and ([$duo.abbrs[] | IN($wln[])] | any)) or ((($wlid | length) == 0 and ($wln | length) == 0) and ([$duo.abbrs[] | IN($wl[])] | any))) | {id: ($lg + ":" + .id), league: $lg, tag: $tag, at: (.date[0:16] + ":00Z" | fromdateiso8601), state: $c.status.type.state, detail: $c.status.type.shortDetail, stage: (.season.slug // ""), squads: ([$c.competitors[] | .team.abbreviation]), tids: $duo.ids, odds: ($c | O), teams: [$c.competitors[] | {side: .homeAway} + T], home: ([$c.competitors[] | select(.homeAway == "home")][0] | T), away: ([$c.competitors[] | select(.homeAway == "away")][0] | T)}'
-    }
-    # Cache mensuel range par signature de suivi : les mois passes sont immuables.
-    SIG=$(printf '%s|%s|%s|%s' "$WANT" "$WANTID" "$WANTNOTID" "$WANTLG" | sha256sum | cut -d' ' -f1)
-    MC=~/.cache/espn-games-months/$SIG
-    mkdir -p "$MC"
-    CUR=$(date +%Y%m)
-    NOW=$(date +%s)
-    n=0
-    run() {
-      ( f="$tmp/$1-$2.jsonl"
-        if fetch "$1" "$2" > "$f.tmp"; then
-          mv "$f.tmp" "$f"
-          cp "$f" "$MC/$1-$2.jsonl.tmp" && mv "$MC/$1-$2.jsonl.tmp" "$MC/$1-$2.jsonl"
-          : > "$MC/$1-$2.jsonl.ok"
-        else
-          rm -f "$f.tmp"
-        fi ) &
-      n=$((n + 1))
-      if [ "$n" -ge 8 ]; then wait; n=0; sleep 1; fi
-    }
-    MONTHS=$(for off in -4 0 30 60 90; do date -d "$off day" +%Y%m; done | sort -u)
-    for lg in $CLUBS $NATS; do
-      for m in $MONTHS; do
-        f="$MC/$lg-$m.jsonl"
-        if [ "$m" = "$CUR" ] || [ ! -f "$f.ok" ] || [ ! -s "$f" ] \
-           || { [ "$m" \> "$CUR" ] && [ $((NOW - $(stat -c %Y "$f.ok"))) -gt 86400 ]; }; then
-          run "$lg" "$m"
-        else
-          [ -s "$f" ] && cp "$f" "$tmp/$lg-$m.jsonl"
-        fi
-      done
-    done
-    wait
-    find ~/.cache/espn-games-months -mindepth 1 -maxdepth 1 -type d -mtime +200 -exec rm -rf {} + 2>/dev/null
-    find "$MC" -type f -mtime +200 -delete
-    # Cache anti-trous : certaines requetes mensuelles peuvent echouer en
-    # silence (timeout), et l'ancien code jetait alors des mois entiers
-    # (ex. tous les matchs d'octobre-janvier d'une equipe). On fusionne le
-    # frais par-dessus le dernier bon resultat : le frais gagne en cas de
-    # doublon, le cache comble les ids absents (purge : passe de +7j, scores
-    # en direct perimes, "a venir" deja commence). Ecriture atomique.
-    CV=1
-    cvalid() { [ -s "$1" ] && [ -s "$1.meta" ] && [ "$(jq -r '.v // 0' "$1.meta" 2>/dev/null)" = "$CV" ]; }
-    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(( $(date +%s) - ${2:-0} ))" ]; }
-    cmark() { ttl=${2:-604800}; now=$(date +%s); printf '{"v":%s,"at":%s,"ttl":%s,"exp":%s}' "$CV" "$now" "$ttl" "$((now+ttl))" > "$1.meta.$$.tmp" && mv "$1.meta.$$.tmp" "$1.meta"; }
-    CACHE=~/.cache/espn-games.json
-    CACHE_SIG=~/.cache/espn-games.sig
-    if [ -s "$CACHE" ] && [ ! -s "$CACHE.meta" ] && jq -e 'type == "array"' "$CACHE" >/dev/null 2>&1; then cmark "$CACHE" 604800; fi
-    OLD="$CACHE"
-    if [ "$(cat "$CACHE_SIG" 2>/dev/null)" != "$SIG" ] || ! cvalid "$CACHE" || cstale "$CACHE" || ! jq -e 'type == "array"' "$CACHE" >/dev/null 2>&1; then OLD=/dev/null; fi
-    now=$(date +%s)
-    cat "$tmp"/*.jsonl 2>/dev/null | jq -sc 'unique_by(.id) | sort_by(.at)' > "$tmp/fresh.json"
-    FRESH=$(jq 'length // 0' "$tmp/fresh.json" 2>/dev/null || echo 0)
-    if [ -s "$OLD" ] || [ "$FRESH" -gt 0 ]; then
-      if [ -s "$OLD" ]; then
-        jq -sc --argjson now "$now" '.[0] as $f | .[1] as $c | ($f // []) + ([($c // [])[] | select(.at != null and .at > ($now - 604800) and .state != "in" and (.state != "pre" or .at > ($now - 10800)))]) | unique_by(.id) | sort_by(.at)' "$tmp/fresh.json" "$OLD" > "$tmp/games.json"
-      else
-        cp "$tmp/fresh.json" "$tmp/games.json"
-      fi
-    else
-      rm -rf -- "$tmp"
-      exit 1
-    fi
-    [ "$(jq 'length // 0' "$tmp/games.json")" -gt 0 ] || { rm -rf -- "$tmp"; exit 1; }
-    cp "$tmp/games.json" "$CACHE.tmp" && mv "$CACHE.tmp" "$CACHE"
-    [ "$FRESH" -gt 0 ] && cmark "$CACHE" 604800
-    printf '%s' "$SIG" > "$CACHE_SIG"
-    d=~/.cache/espn-logos/soccer
-    mkdir -p "$d"
-    B=~/.cache/espn-logos/banner
-    mkdir -p "$B"
-    find "$d" -maxdepth 1 -name '.*.lock' -mmin +15 -exec rmdir {} + 2>/dev/null
-    find "$d" -maxdepth 1 -name '.*.tmp' -mmin +15 -delete 2>/dev/null
-    e=~/.cache/espn-logos/empty.png
-    [ -s "$e" ] || printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' | base64 -d > "$e"
-    find "$d" -maxdepth 1 -name '*.png' -mtime +30 -delete
-    rm -f "$d"/[0-9]*.png
-    n=0
-    for f in $(jq -r '.[].teams[].logo | select(. != "")' "$tmp/games.json" | sort -u); do
-      p=$(echo "$f" | tr '-' '/')
-      if [ ! -s "$d/$f" ]; then
-        dltmp="$d/.$f.$$.tmp"; dlock="$d/.$f.lock"
-        if mkdir "$dlock" 2>/dev/null; then
-          if [ ! -s "$d/$f" ]; then
-            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 -fsm 25 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
-          fi
-          rmdir "$dlock"
-        fi &
-        n=$((n + 1))
-        if [ "$n" -ge 8 ]; then wait; n=0; fi
-      fi
-    done
-    wait
-    # Planche-sprite des ecussons : 1 seul fichier image -> les 50 ecussons
-    # apparaissent ensemble au lieu de clignoter en decale. Rebuild seulement
-    # si le set de logos change, ecriture atomique (mv) pour ne jamais exposer
-    # un fichier partiel. Perl + zlib du systeme uniquement, ~1 s.
-    used="$tmp/used"
-    : > "$used"
-    LGS="$CLUBS $NATS"
-    for f in ~/.cache/espn-games.json ~/.cache/espn-extra.json ~/.cache/espn-nextup.json; do
-      [ -s "$f" ] && jq -r --arg lgs "$LGS" '.[]? | select(.league as $l | ($lgs|split(" ")|index($l))) | (.home.logo?, .away.logo?, .teams[]?.logo?) // empty' "$f" >> "$used" 2>/dev/null
-    done
-    [ -s ~/.cache/espn-standings.json ] && jq -r --arg lgs "$LGS" '.[]? | select(.league as $l | ($lgs|split(" ")|index($l))) | .teams[]?.logo? // empty' ~/.cache/espn-standings.json >> "$used" 2>/dev/null
-    sort -u "$used" -o "$used"
-    # Ecussons des selections nationales : remplace les drapeaux ESPN
-    # (countries-500-xxx.png) par le vrai ecusson de la federation (coq FFF, etc.).
-    grep -E '^countries-500-.*\.png$' "$used" 2>/dev/null | sh ~/.config/omalauncher/widgets/nat-crests.sh >/dev/null 2>&1 || true
-    sig=$(find "$d" -maxdepth 1 -name '*.png' -printf '%f %s %T@\n' 2>/dev/null | sort | sha256sum | cut -d' ' -f1)
-    if [ "$sig" != "$(cat "$d/.sprite.sig" 2>/dev/null)" ] || [ ! -s ~/.cache/espn-logos/sprite.png ] || [ ! -s ~/.cache/espn-logos/sprite.json ]; then
-      perl - "$d" "$tmp/sprite" "$used" <<'PERLEOF'
-use strict;
-use warnings;
-use Compress::Zlib qw(compress);
-use Compress::Raw::Zlib qw(crc32);
-my ($dir, $out, $usedfile) = @ARGV;
-my %used;
-if ($usedfile && -s $usedfile) {
-  open(my $uf, "<", $usedfile) or die "no used";
-  while (<$uf>) { chomp; $used{$_} = 1 if $_ ne ""; }
-  close($uf);
-}
-opendir(my $dh, $dir) or die "no dir";
-my @files = sort grep { /\.png$/ && -f ($dir . "/" . $_) && (!%used || $used{$_}) } readdir($dh);
-closedir($dh);
-sub chunk {
-  my ($type, $data) = @_;
-  return pack("N", length($data)) . $type . $data . pack("N", crc32($type . $data));
-}
-sub paeth {
-  my ($a, $b, $c) = @_;
-  my $p = $a + $b - $c;
-  my $pa = abs($p - $a); my $pb = abs($p - $b); my $pc = abs($p - $c);
-  return ($pa <= $pb && $pa <= $pc) ? $a : ($pb <= $pc ? $b : $c);
-}
-sub parse_png {
-  my ($path) = @_;
-  open(my $fh, "<", $path) or return undef;
-  binmode($fh);
-  my $magic;
-  return undef unless read($fh, $magic, 8) == 8;
-  return undef unless $magic eq "\x89PNG\r\n\x1a\n";
-  my ($w, $h, $depth, $ctype, $inter);
-  my $idat = "";
-  while (1) {
-    my $hdr;
-    last unless read($fh, $hdr, 8) == 8;
-    my ($len, $type) = unpack("N a4", $hdr);
-    my $data = "";
-    if ($len > 0) {
-      last unless read($fh, $data, $len) == $len;
-    }
-    my $crc;
-    last unless read($fh, $crc, 4) == 4;
-    if ($type eq "IHDR") {
-      ($w, $h, $depth, $ctype, my $comp, my $filt, $inter) = unpack("NNCCCCC", $data);
-    } elsif ($type eq "IDAT") {
-      $idat .= $data;
-    } elsif ($type eq "IEND") {
-      last;
-    }
-  }
-  close($fh);
-  return undef unless defined $w && $w == $h && $w >= 16 && $w <= 256;
-  return undef unless $depth == 8 && $ctype == 6 && $inter == 0;
-  my $raw = Compress::Zlib::uncompress($idat);
-  return undef unless defined $raw;
-  my $stride = $w * 4;
-  return undef unless length($raw) == $h * ($stride + 1);
-  my $rgba = "";
-  my @prev = (0) x $stride;
-  for my $ry (0 .. $h - 1) {
-    my $off = $ry * ($stride + 1);
-    my $f = ord(substr($raw, $off, 1));
-    my @line = unpack("C*", substr($raw, $off + 1, $stride));
-    my @rec = (0) x $stride;
-    for my $i (0 .. $stride - 1) {
-      my $v = $line[$i];
-      my $a = $i >= 4 ? $rec[$i - 4] : 0;
-      my $b = $prev[$i];
-      my $c = $i >= 4 ? $prev[$i - 4] : 0;
-      if ($f == 1) { $v += $a; }
-      elsif ($f == 2) { $v += $b; }
-      elsif ($f == 3) { $v += int(($a + $b) / 2); }
-      elsif ($f == 4) { $v += paeth($a, $b, $c); }
-      $rec[$i] = $v & 255;
-    }
-    $rgba .= pack("C*", @rec);
-    @prev = @rec;
-  }
-  return { w => $w, h => $h, rgba => $rgba };
-}
-my @names;
-my @tiles;
-my $cell = 0;
-my $target = 44;
-for my $f (@files) {
-  my $p = parse_png($dir . "/" . $f);
-  next unless $p;
-  if ($cell == 0) { $cell = $target; }
-  next unless $p->{w} >= $target;
-  my $src = $p->{w};
-  my $rgba = $p->{rgba};
-  if ($src != $target) {
-    my $out = "";
-    for my $y (0 .. $target - 1) {
-      my $sy = int($y * $src / $target);
-      for my $x (0 .. $target - 1) {
-        my $sx = int($x * $src / $target);
-        $out .= substr($rgba, ($sy * $src + $sx) * 4, 4);
-      }
-    }
-    $rgba = $out;
-  }
-  push @names, $f;
-  push @tiles, $rgba;
-}
-if (!@tiles) { print STDERR "sprite: no valid tiles\n"; exit 1; }
-my $cols = 16;
-my $nrows = int((scalar(@tiles) + $cols - 1) / $cols);
-my $W = $cols * $cell;
-my $H = $nrows * $cell;
-my $blank = "\0" x ($cell * 4);
-my $raw = "";
-for my $ry (0 .. $H - 1) {
-  $raw .= "\0";
-  my $gr = int($ry / $cell);
-  my $lr = $ry % $cell;
-  for my $gc (0 .. $cols - 1) {
-    my $gi = $gr * $cols + $gc;
-    if ($gi < scalar(@tiles)) {
-      $raw .= substr($tiles[$gi], $lr * $cell * 4, $cell * 4);
-    } else {
-      $raw .= $blank;
-    }
-  }
-}
-my $idat = compress($raw);
-my $png = "\x89PNG\r\n\x1a\n" . chunk("IHDR", pack("NNCCCCC", $W, $H, 8, 6, 0, 0, 0)) . chunk("IDAT", $idat) . chunk("IEND", "");
-open(my $oh, ">", $out . ".png") or die;
-binmode($oh);
-print $oh $png;
-close($oh);
-open(my $oj, ">", $out . ".json") or die;
-print $oj '{"cell":' . $cell . ',"cols":' . $cols . ',"w":' . $W . ',"h":' . $H . ',"idx":{';
-for my $i (0 .. $#names) {
-  print $oj "," if $i > 0;
-  print $oj '"' . $names[$i] . '":' . $i;
-}
-print $oj "}}";
-close($oj);
-print STDERR "sprite: " . scalar(@tiles) . " tiles -> " . $W . "x" . $H . "\n";
-PERLEOF
-      if [ -s "$tmp/sprite.png" ] && [ -s "$tmp/sprite.json" ]; then
-        mv "$tmp/sprite.png" "$tmp/sprite.json" ~/.cache/espn-logos/
-        printf '%s' "$sig" > "$d/.sprite.sig"
-      fi
-    fi
-    jq -c --argjson now "$(date +%s)" '
-      [.[] | select(.state=="in" or
-         (.state=="pre" and (.at//0) <= ($now+10800) and (.at//0) >= ($now-10800)))
-       | {league, at, state}]
-      | unique_by(.league + ":" + (((.at//0)/86400)|floor|tostring))' \
-      "$tmp/games.json" > ~/.cache/espn-live-index.json.tmp \
-      && mv ~/.cache/espn-live-index.json.tmp ~/.cache/espn-live-index.json
-    cat "$tmp/games.json" | jq -c --argjson f "$(date +%s)" 'map(. + {fetchedAt: $f})'
-    rm -rf "$tmp"
-  """
+let gamesScript="python3 ~/.config/omalauncher/widgets/football_import.py games --want "+sh(favStr)+" --want-id "+sh(favTid)+" --want-not-id "+sh(favNoTid)+" --want-lg "+sh(favLg)
 source games=cmd("bash -c ${sh(gamesScript)}")every 15m json timeout 240s status
-let seasonScript="""    set -o pipefail
-    tmp=$(mktemp -d /tmp/espn.XXXXXX)
-    cleanup() {
-      rc=$?
-      trap - EXIT INT TERM
-      kill $(jobs -p) 2>/dev/null
-      case "$tmp" in /tmp/espn.*) rm -rf -- "$tmp";; esac
-      exit $rc
-    }
-    trap cleanup EXIT INT TERM
-    j=$(od -An -N1 -tu1 /dev/urandom 2>/dev/null | tr -d ' '); sleep $(( ${j:-0} % 3 ))
-    WANT="""+sh(favStr)+""";
-    WANTID="""+sh(favTid)+""";
-    WANTNOTID="""+sh(favNoTid)+""";
-    WANTLG="""+sh(favLg)+""";
-    if [ -z "$WANT" ] && [ -z "$WANTID" ]; then printf '[]'; rm -rf "$tmp"; exit 0; fi
-    LG=$(printf '%s' "$WANTLG" | tr ',' ' ')
-    if [ -z "$LG" ]; then
-      # fallback : etat persiste ancien sans league, on garde le comportement complet
-      CLUBS="fra.1 fra.2 fra.coupe_de_france eng.fa eng.league_cup esp.copa_del_rey ger.dfb_pokal ita.coppa_italia ned.1 por.1 tur.1 bel.1 sco.1 gre.1 sui.1 aut.1 den.1 nor.1 swe.1 rou.1 cze.1 isr.1 cyp.1 uefa.europa uefa.europa.conf eng.1 esp.1 ger.1 ita.1 uefa.champions"
-      NATS="uefa.nations fifa.worldq.uefa fifa.friendly"
-    else
-      NONNAT=$(printf '%s\n' $LG | grep -Ev '^(uefa\.nations|fifa\.(worldq\.uefa|friendly))$' || true)
-      if [ -n "$NONNAT" ]; then
-        CLUBS=$(printf '%s\n' $NONNAT uefa.champions uefa.europa uefa.europa.conf | awk 'NF && !seen[$0]++' | tr '\n' ' ')
-        case " $NONNAT " in *" fra.1 "*|*" fra.2 "*) CLUBS="$CLUBS fra.coupe_de_france";; esac
-        case " $NONNAT " in *" eng.1 "*) CLUBS="$CLUBS eng.fa eng.league_cup";; esac
-        case " $NONNAT " in *" esp.1 "*) CLUBS="$CLUBS esp.copa_del_rey";; esac
-        case " $NONNAT " in *" ger.1 "*) CLUBS="$CLUBS ger.dfb_pokal";; esac
-        case " $NONNAT " in *" ita.1 "*) CLUBS="$CLUBS ita.coppa_italia";; esac
-      else
-        CLUBS=""
-      fi
-      NATS=""
-      case " $LG " in
-        *" uefa.nations "*|*" fifa.worldq.uefa "*|*" fifa.friendly "*)
-          NATS=$(printf '%s\n' $LG uefa.nations fifa.worldq.uefa fifa.friendly | awk 'NF && !seen[$0]++' | tr '\n' ' ') ;;
-      esac
-    fi
-    tagof() {
-      if [ "$1" = "fra.1" ]; then printf 'L1'
-      elif [ "$1" = "fra.2" ]; then printf 'L2'
-      elif [ "$1" = "fra.coupe_de_france" ]; then printf 'CDF'
-      elif [ "$1" = "eng.fa" ]; then printf 'FA'
-      elif [ "$1" = "eng.league_cup" ]; then printf 'LC'
-      elif [ "$1" = "esp.copa_del_rey" ]; then printf 'CDR'
-      elif [ "$1" = "ger.dfb_pokal" ]; then printf 'DFB'
-      elif [ "$1" = "ita.coppa_italia" ]; then printf 'CI' 
-      elif [ "$1" = "ned.1" ]; then printf 'NED'
-      elif [ "$1" = "por.1" ]; then printf 'POR'
-      elif [ "$1" = "tur.1" ]; then printf 'TUR'
-      elif [ "$1" = "bel.1" ]; then printf 'BEL'
-      elif [ "$1" = "sco.1" ]; then printf 'SCO'
-      elif [ "$1" = "gre.1" ]; then printf 'GRE'
-      elif [ "$1" = "sui.1" ]; then printf 'SUI'
-      elif [ "$1" = "aut.1" ]; then printf 'AUT'
-      elif [ "$1" = "den.1" ]; then printf 'DEN'
-      elif [ "$1" = "nor.1" ]; then printf 'NOR'
-      elif [ "$1" = "swe.1" ]; then printf 'SWE'
-      elif [ "$1" = "rou.1" ]; then printf 'ROU'
-      elif [ "$1" = "cze.1" ]; then printf 'CZE'
-      elif [ "$1" = "isr.1" ]; then printf 'ISR'
-      elif [ "$1" = "cyp.1" ]; then printf 'CYP'
-      elif [ "$1" = "uefa.europa" ]; then printf 'EUR'
-      elif [ "$1" = "uefa.europa.conf" ]; then printf 'CONF'
-      elif [ "$1" = "uefa.champions" ]; then printf 'C1'
-      elif [ "$1" = "uefa.nations" ]; then printf 'NAT'
-      elif [ "$1" = "fifa.worldq.uefa" ]; then printf 'QCM'
-      elif [ "$1" = "fifa.friendly" ]; then printf 'AMI'
-      else printf '%s' "$1"
-      fi
-    }
-    fetch() {
-      lg=$1
-      d=$2
-      tag=$(tagof "$lg")
-      r=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 1 --retry-delay 0 --retry-max-time 20 --retry-connrefused -fsm 20 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null) || return 1
-      printf '%s' "$r" | jq -e 'type == "object" and (has("events") or has("leagues"))' >/dev/null 2>&1 || return 1
-      printf '%s' "$r" | jq -c --arg lg "$lg" --arg tag "$tag" --arg want "$WANT" --arg wantid "$WANTID" --arg wantnotid "$WANTNOTID" '($want | split(",") | map(select(. != ""))) as $wl | ($wantid | split(",") | map(select(. != ""))) as $wlid | ($wantnotid | split(",") | map(select(. != ""))) as $wln | def dec: ((tostring) | if startswith("+") then .[1:] else . end | (try tonumber catch null)) as $n | if $n == null or $n == 0 then null elif $n > 0 then 1 + ($n / 100) else 1 + (100 / (0 - $n)) end; def O: ([.odds[]? | select(. != null and .moneyline != null)][0]) as $o | if $o == null then null else {h: (($o.moneyline.home.close.odds // $o.moneyline.home.open.odds // $o.homeTeamOdds.moneyLine // null) | dec), d: (($o.moneyline.draw.close.odds // $o.moneyline.draw.open.odds // $o.drawOdds.moneyLine // null) | dec), a: (($o.moneyline.away.close.odds // $o.moneyline.away.open.odds // $o.awayTeamOdds.moneyLine // null) | dec), ho: (($o.moneyline.home.open.odds // null) | dec), do: (($o.moneyline.draw.open.odds // null) | dec), ao: (($o.moneyline.away.open.odds // null) | dec), tot: (($o.total.over.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tov: ($o.total.over.close.odds | dec), tun: (($o.total.under.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tuv: ($o.total.under.close.odds | dec), sph: (($o.pointSpread.home.close.line // "") | (try tonumber catch null)), sphv: ($o.pointSpread.home.close.odds | dec), spa: (($o.pointSpread.away.close.line // "") | (try tonumber catch null)), spav: ($o.pointSpread.away.close.odds | dec)} end; def T: {abbr: .team.abbreviation, name: (if .team.abbreviation == "LYON" then "Olympique Lyonnais" else .team.shortDisplayName end), score, winner: (.winner // false), logo: (((.team.logo // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9]+[.]png$") then gsub("/"; "-") else "" end)}; .events[]? | .competitions[0] as $c | {ids: [$c.competitors[]? | .team.id | tostring], abbrs: [$c.competitors[]? | .team.abbreviation]} as $duo | select((($wlid | length) > 0 and ([$duo.ids[] | IN($wlid[])] | any)) or (($wln | length) > 0 and ([$duo.abbrs[] | IN($wln[])] | any)) or ((($wlid | length) == 0 and ($wln | length) == 0) and ([$duo.abbrs[] | IN($wl[])] | any))) | {id: ($lg + ":" + .id), league: $lg, tag: $tag, at: (.date[0:16] + ":00Z" | fromdateiso8601), state: $c.status.type.state, detail: $c.status.type.shortDetail, stage: (.season.slug // ""), squads: ([$c.competitors[] | .team.abbreviation]), tids: $duo.ids, odds: ($c | O), teams: [$c.competitors[] | {side: .homeAway} + T], home: ([$c.competitors[] | select(.homeAway == "home")][0] | T), away: ([$c.competitors[] | select(.homeAway == "away")][0] | T)}'
-    }
-    n=0
-    : > "$tmp/ok.log"
-    run() {
-      ( if out=$(fetch "$1" "$2"); then
-          printf '%s' "$out" | jq -c --arg m "$2" '. + {month: $m}' > "$tmp/$1-$2.jsonl"
-          printf '%s:%s\n' "$1" "$2" >> "$tmp/ok.log"
-        fi ) &
-      n=$((n + 1))
-      if [ "$n" -ge 10 ]; then wait; n=0; fi
-    }
-    Y=$(date +%Y)
-    M=$(date +%-m)
-    if [ "$M" -ge 8 ]; then S=$Y; else S=$((Y - 1)); fi
-    E=$((S + 1))
-    SEASON=""
-    for m in 07 08 09 10 11 12; do SEASON="$SEASON $S$m"; done
-    for m in 01 02 03 04 05 06 07; do SEASON="$SEASON $E$m"; done
-    CAL="nor.1 swe.1"
-    CALSEASON=$(for m in 01 02 03 04 05 06 07 08 09 10 11 12; do printf '%s ' "$Y$m"; done)
-    # Saison entiere : mois courant toujours rafraichi, mois deja recuperes
-    # (meme sans match pour mes equipes) sautes, echecs retentes au run suivant.
-    # Les mois futurs restent couverts par games (+/-90 j) une fois proches.
-    CV=1
-    cvalid() { [ -s "$1" ] && [ -s "$1.meta" ] && [ "$(jq -r '.v // 0' "$1.meta" 2>/dev/null)" = "$CV" ]; }
-    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(( $(date +%s) - ${2:-0} ))" ]; }
-    cmark() { ttl=${2:-604800}; now=$(date +%s); printf '{"v":%s,"at":%s,"ttl":%s,"exp":%s}' "$CV" "$now" "$ttl" "$((now+ttl))" > "$1.meta.$$.tmp" && mv "$1.meta.$$.tmp" "$1.meta"; }
-    cache=~/.cache/espn-season.json
-    CUR=$(date +%Y%m)
-    sig=$(printf '%s|%s' "$WANTID" "$WANT" | sha256sum | cut -d' ' -f1)
-    if [ -s "$cache" ] && [ ! -s "$cache.meta" ] && jq -e '.lms and .items' "$cache" >/dev/null 2>&1; then cmark "$cache" 2592000; fi
-    OLD="$cache"
-    if ! jq -e '.lms and .items' "$cache" >/dev/null 2>&1; then OLD=/dev/null; fi
-    if ! jq -e --arg sig "$sig" '.sig == $sig' "$cache" >/dev/null 2>&1; then
-      jq -c --arg sig "$sig" '{sig: $sig, lms: [], items: (.items // [])}' "$cache" > "$cache.tmp" 2>/dev/null && mv "$cache.tmp" "$cache" || printf '{"sig":"%s","lms":[],"items":[]}' "$sig" > "$cache"
-    fi
-    for lg in $CLUBS $NATS; do
-      case " $CAL " in *" $lg "*) MS="$CALSEASON";; *) MS="$SEASON";; esac
-      for m in $MS; do
-        if [ "$m" = "$CUR" ] || ! jq -e --arg k "$lg:$m" '.lms | index($k) != null' "$cache" >/dev/null 2>&1; then
-          run "$lg" "$m"
-        fi
-      done
-    done
-    wait
-    OKJ=$(jq -R -s 'split("\n") | map(select(. != ""))' "$tmp/ok.log" 2>/dev/null || printf '[]')
-    cat "$tmp"/*.jsonl 2>/dev/null | jq -cs 'unique_by(.id)' > "$tmp/fresh.json"
-    # Fusion du frais par-dessus le cache mensuel (le frais gagne) : les mois
-    # passes ne sont plus retelecharges, et un echec ressert le cache.
-    jq -c --slurpfile fr "$tmp/fresh.json" --argjson ok "$OKJ" --arg keep "$S"07 --arg calkeep "$Y"01 --arg sig "$sig" '
-      ($fr[0] // []) as $fresh
-      | (.lms // []) as $lms | (.items // []) as $old
-      | ([$fresh[] | select(.id != null)] | unique_by(.id)) as $fu
-      | ([$fu[] | ((.league // "") + ":" + (.month // ""))] | unique) as $flms
-      | ([$old[] | select(.id != null and ((.league // "") + ":" + (.month // "")) as $lm | ($flms | index($lm)) == null)] | unique_by(.id)) as $kept
-      | ((($fu + $kept) | unique_by(.id)) | map(select((.month // "0") >= $keep or ((.league == "nor.1" or .league == "swe.1") and (.month // "0") >= $calkeep)))) as $items
-      | {cache: {sig: $sig, lms: (($lms + $ok) | unique), items: $items}, out: ($items | sort_by(.at))}
-    ' "$OLD" > "$tmp/merged.json" 2>/dev/null || printf '{"out":[]}' > "$tmp/merged.json"
-    FRESH=$(jq 'length // 0' "$tmp/fresh.json" 2>/dev/null || echo 0)
-    if [ "$(jq '.out | length // 0' "$tmp/merged.json" 2>/dev/null || printf 0)" -gt 0 ]; then
-      jq -c '.cache' "$tmp/merged.json" > "$tmp/cache.json" && mv "$tmp/cache.json" "$cache"
-      [ "$FRESH" -gt 0 ] && cmark "$cache" 2592000
-      jq -c '.out' "$tmp/merged.json" > "$tmp/season.json"
-    elif cvalid "$cache" && ! cstale "$cache" && [ "$(jq '.items | length // 0' "$cache" 2>/dev/null || printf 0)" -gt 0 ]; then
-      jq -c '.items | sort_by(.at)' "$cache" > "$tmp/season.json" 2>/dev/null || { rm -rf "$tmp"; exit 1; }
-      [ "$(jq 'length // 0' "$tmp/season.json")" -gt 0 ] || { rm -rf "$tmp"; exit 1; }
-    else
-      rm -rf "$tmp"
-      exit 1
-    fi
-    d=~/.cache/espn-logos/soccer
-    mkdir -p "$d"
-    B=~/.cache/espn-logos/banner
-    mkdir -p "$B"
-    find "$d" -maxdepth 1 -name '.*.lock' -mmin +15 -exec rmdir {} + 2>/dev/null
-    find "$d" -maxdepth 1 -name '.*.tmp' -mmin +15 -delete 2>/dev/null
-    e=~/.cache/espn-logos/empty.png
-    [ -s "$e" ] || printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' | base64 -d > "$e"
-    find "$d" -maxdepth 1 -name '*.png' -mtime +30 -delete
-    rm -f "$d"/[0-9]*.png
-    n=0
-    for f in $(jq -r '.[].teams[].logo | select(. != "")' "$tmp/season.json" | sort -u); do
-      p=$(echo "$f" | tr '-' '/')
-      if [ ! -s "$d/$f" ]; then
-        dltmp="$d/.$f.$$.tmp"; dlock="$d/.$f.lock"
-        if mkdir "$dlock" 2>/dev/null; then
-          if [ ! -s "$d/$f" ]; then
-            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 -fsm 25 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
-          fi
-          rmdir "$dlock"
-        fi &
-        n=$((n + 1))
-        if [ "$n" -ge 8 ]; then wait; n=0; fi
-      fi
-    done
-    wait
-    cat "$tmp/season.json"
-    rm -rf "$tmp"
-  """
+let seasonScript="python3 ~/.config/omalauncher/widgets/football_import.py season --want "+sh(favStr)+" --want-id "+sh(favTid)+" --want-not-id "+sh(favNoTid)+" --want-lg "+sh(favLg)
 source seasonAll=cmd("bash -c ${sh(seasonScript)}")every 12h json timeout 900s status
-source scheds=cmd("""
-    set -o pipefail
-    tmp=$(mktemp -d /tmp/espn.XXXXXX)
-    cleanup() {
-      rc=$?
-      trap - EXIT INT TERM
-      kill $(jobs -p) 2>/dev/null
-      case "$tmp" in /tmp/espn.*) rm -rf -- "$tmp";; esac
-      exit $rc
-    }
-    trap cleanup EXIT INT TERM
-    j=$(od -An -N1 -tu1 /dev/urandom 2>/dev/null | tr -d ' '); sleep $(( ${j:-0} % 3 ))
-    sched() {
-      lg=$1
-      id=$2
-      raw=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 2 --retry-delay 0 --retry-max-time 30 --retry-connrefused -fsm 20 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/teams/$id/schedule" 2>/dev/null)
-      printf '%s' "$raw" | jq -c --arg lg "$lg" '[((.events // []) | sort_by(.date)) | to_entries[] | {key: ($lg + ":" + (.value.id | tostring)), value: (if $lg == "fra.coupe_de_france" then "" elif $lg == "uefa.europa" and .key + 1 > 8 then "Finales" else "J\(.key + 1)" end)}] | from_entries | with_entries(select(.value != ""))' > "$tmp/sched-$lg-$id.json"
-      printf '%s' "$raw" | jq -c --arg lg "$lg" '((.events // []) | sort_by(.date)) as $e | {($lg): {jn: ($e | length), at: (if ($e | length) > 0 then ($e[-1].date[0:16] + ":00Z" | fromdateiso8601) else 0 end)}}' > "$tmp/anchor-$lg-$id.json"
-    }
-    sched fra.1 167
-    sched fra.2 6994
-    sched fra.coupe_de_france 167
-    sched fra.coupe_de_france 6994
-    sched uefa.europa 167
-    sched uefa.nations 478
-    sched fifa.worldq.uefa 478
-    jq -s 'add' "$tmp"/sched-*.json > "$tmp/rounds.json"
-    jq -s 'add' "$tmp"/anchor-*.json > "$tmp/anchors.json"
-    [ "$(jq 'length // 0' "$tmp/rounds.json")" -gt 0 ] || exit 1
-    jq -cs '{rounds: .[0], anchors: .[1]}' "$tmp/rounds.json" "$tmp/anchors.json"
-    rm -rf "$tmp"
-  """)every 24h json timeout 900s status
-let standingsScript="""    set -o pipefail
-    tmp=$(mktemp -d /tmp/espn.XXXXXX)
-    cleanup() {
-      rc=$?
-      trap - EXIT INT TERM
-      kill $(jobs -p) 2>/dev/null
-      case "$tmp" in /tmp/espn.*) rm -rf -- "$tmp";; esac
-      exit $rc
-    }
-    trap cleanup EXIT INT TERM
-    j=$(od -An -N1 -tu1 /dev/urandom 2>/dev/null | tr -d ' '); sleep $(( ${j:-0} % 3 ))
-    WANT="""+sh(favStr)+""";
-    WANTID="""+sh(favTid)+""";
-    WANTNOTID="""+sh(favNoTid)+""";
-    WANTLG="""+sh(favLg)+""";
-    TABLESALL="fra.1 fra.2 ned.1 por.1 tur.1 bel.1 sco.1 gre.1 sui.1 aut.1 den.1 nor.1 swe.1 rou.1 cze.1 isr.1 cyp.1 uefa.europa uefa.europa.conf uefa.nations fifa.worldq.uefa eng.1 esp.1 ger.1 ita.1 uefa.champions"
-    LG=$(printf '%s' "$WANTLG" | tr ',' ' ')
-    if [ -z "$LG" ]; then
-      TABLES="eng.1 esp.1 ger.1 ita.1 fra.1 uefa.champions uefa.europa uefa.europa.conf"
-    else
-      TABLES=$(for l in eng.1 esp.1 ger.1 ita.1 fra.1 uefa.champions uefa.europa uefa.europa.conf $LG; do
-        case " $TABLESALL " in *" $l "*) printf '%s ' "$l";; esac
-      done | tr ' ' '\n' | awk 'NF && !seen[$0]++' | tr '\n' ' ')
-    fi
-    tagof() {
-      if [ "$1" = "fra.1" ]; then printf 'L1'
-      elif [ "$1" = "fra.2" ]; then printf 'L2'
-      elif [ "$1" = "fra.coupe_de_france" ]; then printf 'CDF'
-      elif [ "$1" = "eng.fa" ]; then printf 'FA'
-      elif [ "$1" = "eng.league_cup" ]; then printf 'LC'
-      elif [ "$1" = "esp.copa_del_rey" ]; then printf 'CDR'
-      elif [ "$1" = "ger.dfb_pokal" ]; then printf 'DFB'
-      elif [ "$1" = "ita.coppa_italia" ]; then printf 'CI' 
-      elif [ "$1" = "ned.1" ]; then printf 'NED'
-      elif [ "$1" = "por.1" ]; then printf 'POR'
-      elif [ "$1" = "tur.1" ]; then printf 'TUR'
-      elif [ "$1" = "bel.1" ]; then printf 'BEL'
-      elif [ "$1" = "sco.1" ]; then printf 'SCO'
-      elif [ "$1" = "gre.1" ]; then printf 'GRE'
-      elif [ "$1" = "sui.1" ]; then printf 'SUI'
-      elif [ "$1" = "aut.1" ]; then printf 'AUT'
-      elif [ "$1" = "den.1" ]; then printf 'DEN'
-      elif [ "$1" = "nor.1" ]; then printf 'NOR'
-      elif [ "$1" = "swe.1" ]; then printf 'SWE'
-      elif [ "$1" = "rou.1" ]; then printf 'ROU'
-      elif [ "$1" = "cze.1" ]; then printf 'CZE'
-      elif [ "$1" = "isr.1" ]; then printf 'ISR'
-      elif [ "$1" = "cyp.1" ]; then printf 'CYP'
-      elif [ "$1" = "uefa.europa" ]; then printf 'EUR'
-      elif [ "$1" = "uefa.europa.conf" ]; then printf 'CONF'
-      elif [ "$1" = "uefa.champions" ]; then printf 'C1'
-      elif [ "$1" = "uefa.nations" ]; then printf 'NAT'
-      elif [ "$1" = "fifa.worldq.uefa" ]; then printf 'QCM'
-      elif [ "$1" = "fifa.friendly" ]; then printf 'AMI'
-      elif [ "$1" = "eng.1" ]; then printf 'ENG'
-      elif [ "$1" = "esp.1" ]; then printf 'ESP'
-      elif [ "$1" = "ger.1" ]; then printf 'GER'
-      elif [ "$1" = "ita.1" ]; then printf 'ITA'
-      elif [ "$1" = "ned.1" ]; then printf 'NED'
-      elif [ "$1" = "por.1" ]; then printf 'POR'
-      elif [ "$1" = "tur.1" ]; then printf 'TUR'
-      elif [ "$1" = "bel.1" ]; then printf 'BEL'
-      elif [ "$1" = "sco.1" ]; then printf 'SCO'
-      elif [ "$1" = "gre.1" ]; then printf 'GRE'
-      elif [ "$1" = "sui.1" ]; then printf 'SUI'
-      elif [ "$1" = "aut.1" ]; then printf 'AUT'
-      elif [ "$1" = "den.1" ]; then printf 'DEN'
-      elif [ "$1" = "nor.1" ]; then printf 'NOR'
-      elif [ "$1" = "swe.1" ]; then printf 'SWE'
-      elif [ "$1" = "rou.1" ]; then printf 'ROU'
-      elif [ "$1" = "cze.1" ]; then printf 'CZE'
-      elif [ "$1" = "isr.1" ]; then printf 'ISR'
-      elif [ "$1" = "cyp.1" ]; then printf 'CYP'
-      else printf '%s' "$1"
-      fi
-    }
-    n=0
-    one() {
-      lg=$1
-      tag=$(tagof "$lg")
-      s=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 2 --retry-delay 0 --retry-max-time 30 --retry-connrefused -fsm 25 --compressed "https://site.api.espn.com/apis/v2/sports/soccer/$lg/standings" 2>/dev/null)
-      e=$(printf '%s' "$s" | jq -r '.season.endDate // "none"')
-      case "$e" in ""|"none") e=9999999999;; *) e=$(date -d "$e" +%s || printf 9999999999);; esac
-      printf '%s' "$s" | jq -c --arg lg "$lg" --arg tag "$tag" --argjson ends "$e" --arg want "$WANT" --arg wantid "$WANTID" '($want | split(",") | map(select(. != ""))) as $wl | ($wantid | split(",") | map(select(. != ""))) as $wlid | [.children[] | {name: (.name | sub("[\r\n]+$"; "")), teams: ([.standings.entries[] | select(.stats != null) | (reduce .stats[] as $s ({}; .[$s.name] = ($s.value // 0 | floor))) as $st | {abbr: .team.abbreviation, name: (if .team.abbreviation == "LYON" then "Olympique Lyonnais" else .team.shortDisplayName end), logo: (if (((.team.logo // "") | sub(".*/teamlogos/"; "")) | test("^(soccer|countries)/500/[a-z0-9]+[.]png$")) then ((.team.logo // "") | sub(".*/teamlogos/"; "") | gsub("/"; "-")) elif ($lg == "uefa.nations" or $lg == "fifa.worldq.uefa" or $lg == "fifa.friendly") then "" elif ((.team.id // "") | tostring | test("^[0-9]+$")) then "soccer-500-" + (.team.id | tostring) + ".png" else "" end), rank: $st.rank, played: $st.gamesPlayed, won: $st.wins, drawn: $st.ties, lost: $st.losses, bp: (($st.pointsFor // null) | if . != null then floor else null end), bc: (($st.pointsAgainst // null) | if . != null then floor else null end), gd: $st.pointDifferential, pts: $st.points, ours: (.team.abbreviation as $a | (.team.id // "" | tostring) as $i | if ($i | IN($wlid[])) then $a elif ($a | IN($wl[])) then $a else null end), zone: ((.note.description // "") | ascii_downcase | if . == "" then null elif test("relegat") and test("playoff") then "orange" elif test("relegat|eliminat") then "red" elif test("champions league$|round of 16|qualifies for world cup$|qualifies for qfs|promotion$") then "green" else "blue" end), zlabel: ((.note.description // "") | ascii_downcase | if test("champions") and test("qualifying") then "prelim. C1" elif test("champions") then "C1" elif test("round") and test("16") then "8es" elif test("conference") then "CONF" elif test("europa") then "C3" elif test("qfs") then "quarts" elif test("promotion") and test("playoff") then "barr. montee" elif test("promotion") then "montee" elif test("world") and test("cup") and test("playoff") then "barr. CDM" elif test("world") and test("cup") then "CDM" elif test("knockout") then "barrages" elif test("relegation") and test("playoff") then "barr. releg." elif test("relegation") then "relegation" elif test("eliminat") then "elimine" else "" end)}] | sort_by(.rank))}] | map(select(((.teams | map(select(.ours != null)) | length) > 0) or ($lg == "eng.1" or $lg == "esp.1" or $lg == "ger.1" or $lg == "ita.1" or $lg == "uefa.champions" or $lg == "uefa.europa" or $lg == "uefa.europa.conf"))) | .[] | {league: $lg, tag: $tag, group: .name, ends: $ends, teams: .teams, squads: ([.teams[].ours] | map(select(. != null)) | unique), legend: ([.teams[] | select(.zone != null) | {c: .zone, t: .zlabel, r: .rank}] | sort_by(.r) | map({c, t}) | reduce .[] as $x ([]; if index($x) then . else . + [$x] end))}' > "$tmp/t-$lg.jsonl"
-    }
-    for lg in $TABLES; do
-      one "$lg" &
-      n=$((n + 1))
-      if [ "$n" -ge 5 ]; then wait; n=0; sleep 1; fi
-    done
-    wait
-    jq -sc '.' "$tmp"/t-*.jsonl > "$tmp/tables.json" 2>/dev/null || echo '[]' > "$tmp/tables.json"
-    # Fusion anti-trous : le frais gagne par (ligue, groupe), le dernier bon
-    # resultat comble les ligues absentes (fetch partiel). Sans cache, echec.
-    CV=1
-    cvalid() { [ -s "$1" ] && [ -s "$1.meta" ] && [ "$(jq -r '.v // 0' "$1.meta" 2>/dev/null)" = "$CV" ]; }
-    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(( $(date +%s) - ${2:-0} ))" ]; }
-    cmark() { ttl=${2:-604800}; now=$(date +%s); printf '{"v":%s,"at":%s,"ttl":%s,"exp":%s}' "$CV" "$now" "$ttl" "$((now+ttl))" > "$1.meta.$$.tmp" && mv "$1.meta.$$.tmp" "$1.meta"; }
-    cache=~/.cache/espn-standings.json
-    if [ -s "$cache" ] && [ ! -s "$cache.meta" ] && jq -e 'type == "array"' "$cache" >/dev/null 2>&1; then cmark "$cache" 604800; fi
-    OLD="$cache"
-    if ! cvalid "$cache" || cstale "$cache" || ! jq -e 'type == "array"' "$cache" >/dev/null 2>&1; then OLD=/dev/null; fi
-    jq -cs '.[1] as $old | (.[0] // []) as $fu | ([($fu[]) | select(.league != null) | {key: ((.league // "") + ":" + (.group // "")), value: .}] | from_entries) as $fm | $fu + ([($old // [])[]] | map(select($fm[((.league // "") + ":" + (.group // ""))] == null)))' "$tmp/tables.json" "$OLD" > "$tmp/merged.json" 2>/dev/null || printf '[]' > "$tmp/merged.json"
-    FRESH=$(jq 'length // 0' "$tmp/tables.json" 2>/dev/null || echo 0)
-    if [ "$(jq 'length // 0' "$tmp/merged.json")" -gt 0 ]; then
-      cp "$tmp/merged.json" "$cache.tmp" && mv "$cache.tmp" "$cache"
-      [ "$FRESH" -gt 0 ] && cmark "$cache" 604800
-    elif cvalid "$cache" && ! cstale "$cache" 604800 && [ -s "$cache" ] && [ "$(jq 'length // 0' "$cache" 2>/dev/null || printf 0)" -gt 0 ]; then
-      cp "$cache" "$tmp/merged.json"
-    else
-      rm -rf "$tmp"
-      exit 1
-    fi
-    cat "$tmp/merged.json"
-    rm -rf "$tmp"
-  """
+source scheds=cmd("python3 ~/.config/omalauncher/widgets/football_import.py scheds")every 24h json timeout 300s status
+let standingsScript="python3 ~/.config/omalauncher/widgets/football_import.py standings --want "+sh(favStr)+" --want-id "+sh(favTid)+" --want-lg "+sh(favLg)
 source standings=cmd("bash -c ${sh(standingsScript)}")every 6h json timeout 300s status
-source teamsDb=cmd("""
-    set -o pipefail
-    tmp=$(mktemp -d /tmp/espn.XXXXXX)
-    cleanup() {
-      rc=$?
-      trap - EXIT INT TERM
-      kill $(jobs -p) 2>/dev/null
-      case "$tmp" in /tmp/espn.*) rm -rf -- "$tmp";; esac
-      exit $rc
-    }
-    trap cleanup EXIT INT TERM
-    j=$(od -An -N1 -tu1 /dev/urandom 2>/dev/null | tr -d ' '); sleep $(( ${j:-0} % 3 ))
-    LEAGUES="fra.1 fra.2 fra.coupe_de_france eng.fa eng.league_cup esp.copa_del_rey ger.dfb_pokal ita.coppa_italia ned.1 por.1 tur.1 bel.1 sco.1 gre.1 sui.1 aut.1 den.1 nor.1 swe.1 rou.1 cze.1 isr.1 cyp.1 eng.1 esp.1 ger.1 ita.1 uefa.champions uefa.europa uefa.europa.conf uefa.nations fifa.worldq.uefa fifa.friendly"
-    tagof() {
-      if [ "$1" = "fra.1" ]; then printf 'L1'
-      elif [ "$1" = "fra.2" ]; then printf 'L2'
-      elif [ "$1" = "fra.coupe_de_france" ]; then printf 'CDF'
-      elif [ "$1" = "eng.fa" ]; then printf 'FA'
-      elif [ "$1" = "eng.league_cup" ]; then printf 'LC'
-      elif [ "$1" = "esp.copa_del_rey" ]; then printf 'CDR'
-      elif [ "$1" = "ger.dfb_pokal" ]; then printf 'DFB'
-      elif [ "$1" = "ita.coppa_italia" ]; then printf 'CI' 
-      elif [ "$1" = "ned.1" ]; then printf 'NED'
-      elif [ "$1" = "por.1" ]; then printf 'POR'
-      elif [ "$1" = "tur.1" ]; then printf 'TUR'
-      elif [ "$1" = "bel.1" ]; then printf 'BEL'
-      elif [ "$1" = "sco.1" ]; then printf 'SCO'
-      elif [ "$1" = "gre.1" ]; then printf 'GRE'
-      elif [ "$1" = "sui.1" ]; then printf 'SUI'
-      elif [ "$1" = "aut.1" ]; then printf 'AUT'
-      elif [ "$1" = "den.1" ]; then printf 'DEN'
-      elif [ "$1" = "nor.1" ]; then printf 'NOR'
-      elif [ "$1" = "swe.1" ]; then printf 'SWE'
-      elif [ "$1" = "rou.1" ]; then printf 'ROU'
-      elif [ "$1" = "cze.1" ]; then printf 'CZE'
-      elif [ "$1" = "isr.1" ]; then printf 'ISR'
-      elif [ "$1" = "cyp.1" ]; then printf 'CYP'
-      elif [ "$1" = "uefa.europa" ]; then printf 'EUR'
-      elif [ "$1" = "uefa.europa.conf" ]; then printf 'CONF'
-      elif [ "$1" = "uefa.champions" ]; then printf 'C1'
-      elif [ "$1" = "uefa.nations" ]; then printf 'NAT'
-      elif [ "$1" = "fifa.worldq.uefa" ]; then printf 'QCM'
-      elif [ "$1" = "fifa.friendly" ]; then printf 'AMI'
-      elif [ "$1" = "eng.1" ]; then printf 'ENG'
-      elif [ "$1" = "esp.1" ]; then printf 'ESP'
-      elif [ "$1" = "ger.1" ]; then printf 'GER'
-      elif [ "$1" = "ita.1" ]; then printf 'ITA'
-      elif [ "$1" = "ned.1" ]; then printf 'NED'
-      elif [ "$1" = "por.1" ]; then printf 'POR'
-      elif [ "$1" = "tur.1" ]; then printf 'TUR'
-      elif [ "$1" = "bel.1" ]; then printf 'BEL'
-      elif [ "$1" = "sco.1" ]; then printf 'SCO'
-      elif [ "$1" = "gre.1" ]; then printf 'GRE'
-      elif [ "$1" = "sui.1" ]; then printf 'SUI'
-      elif [ "$1" = "aut.1" ]; then printf 'AUT'
-      elif [ "$1" = "den.1" ]; then printf 'DEN'
-      elif [ "$1" = "nor.1" ]; then printf 'NOR'
-      elif [ "$1" = "swe.1" ]; then printf 'SWE'
-      elif [ "$1" = "rou.1" ]; then printf 'ROU'
-      elif [ "$1" = "cze.1" ]; then printf 'CZE'
-      elif [ "$1" = "isr.1" ]; then printf 'ISR'
-      elif [ "$1" = "cyp.1" ]; then printf 'CYP'
-      else printf '%s' "$1"
-      fi
-    }
-    n=0
-    for lg in $LEAGUES; do
-      tag=$(tagof "$lg")
-      kind=c
-      case "$lg" in uefa.nations|fifa.worldq.uefa|fifa.friendly) kind=n;; esac
-      curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 1 --retry-delay 0 --retry-max-time 20 --retry-connrefused -fsm 25 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/teams" 2>/dev/null | jq -c --arg lg "$lg" --arg tag "$tag" --arg kind "$kind" '.sports[0].leagues[0].teams[]? | .team as $t | (($t.abbreviation // "") | tostring | gsub("[,\r\n\t]"; "") | .[0:16]) as $a | (($t.id // "") | tostring | gsub("[^0-9]"; "") | .[0:16]) as $i | {key: ((if $a != "" then $a else $i end) + ":" + $kind), name: $t.displayName, short: ($t.shortDisplayName // $t.displayName), abbr: $a, display: $t.displayName, logo: ((($t.logos[0].href // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9.]+[.]png$") then gsub("/"; "-") else "" end), league: $lg, tag: $tag, kind: $kind, tid: $i}' > "$tmp/t-$lg.jsonl" &
-      n=$((n + 1))
-      if [ "$n" -ge 6 ]; then wait; n=0; fi
-    done
-    wait
-    cat "$tmp"/t-*.jsonl 2>/dev/null | jq -cs 'map(select((.abbr // "") != "" and .name != null)) | group_by(.key) | map((map(.league) | unique) as $lgs | (max_by(if .league == "fifa.friendly" then 0 elif .league == "fifa.worldq.uefa" then 1 elif (.league == "uefa.champions" or .league == "uefa.europa" or .league == "uefa.europa.conf") then 2 else 3 end)) + {leagues: $lgs})' > "$tmp/teams.json" 2>/dev/null || echo '[]' > "$tmp/teams.json"
-    CV=1
-    cvalid() { [ -s "$1" ] && [ -s "$1.meta" ] && [ "$(jq -r '.v // 0' "$1.meta" 2>/dev/null)" = "$CV" ]; }
-    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(( $(date +%s) - ${2:-0} ))" ]; }
-    cmark() { ttl=${2:-604800}; now=$(date +%s); printf '{"v":%s,"at":%s,"ttl":%s,"exp":%s}' "$CV" "$now" "$ttl" "$((now+ttl))" > "$1.meta.$$.tmp" && mv "$1.meta.$$.tmp" "$1.meta"; }
-    cache=~/.cache/espn-teams.json
-    if [ -s "$cache" ] && [ ! -s "$cache.meta" ] && jq -e 'type == "array"' "$cache" >/dev/null 2>&1; then cmark "$cache" 2592000; fi
-    OLD="$cache"
-    if ! cvalid "$cache" || cstale "$cache" || ! jq -e 'type == "array"' "$cache" >/dev/null 2>&1; then OLD=/dev/null; fi
-    FRESH=$(jq 'length // 0' "$tmp/teams.json" 2>/dev/null || echo 0)
-    if [ "$(jq 'length // 0' "$tmp/teams.json")" -gt 0 ]; then
-      jq -cs '.[0] as $new | .[1] as $old | ([$new[] | {key: .key, value: .}] | from_entries) as $m | $new + ([$old[] | select($m[.key] == null)])' "$tmp/teams.json" "$OLD" > "$tmp/merged.json" 2>/dev/null || cp "$tmp/teams.json" "$tmp/merged.json"
-      cp "$tmp/merged.json" "$cache.tmp" && mv "$cache.tmp" "$cache"
-      [ "$FRESH" -gt 0 ] && cmark "$cache" 2592000
-      cp "$tmp/merged.json" "$tmp/teams.json"
-    elif cvalid "$cache" && ! cstale "$cache" 2592000 && [ -s "$cache" ] && [ "$(jq 'length // 0' "$cache" 2>/dev/null || echo 0)" -gt 0 ]; then
-      cp "$cache" "$tmp/teams.json"
-    else
-      rm -rf -- "$tmp"
-      exit 1
-    fi
-    # Ecussons du catalogue (setup + headers) : telecharges une fois dans le
-    # dossier partage (sprite reconstruit par games apres validation).
-    d=~/.cache/espn-logos/soccer
-    mkdir -p "$d"
-    B=~/.cache/espn-logos/banner
-    mkdir -p "$B"
-    find "$d" -maxdepth 1 -name '.*.lock' -mmin +15 -exec rmdir {} + 2>/dev/null
-    find "$d" -maxdepth 1 -name '.*.tmp' -mmin +15 -delete 2>/dev/null
-    e=~/.cache/espn-logos/empty.png
-    [ -s "$e" ] || printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' | base64 -d > "$e"
-    n=0
-    for f in $(jq -r '.logo | select(. != "")' "$tmp"/t-*.jsonl "$tmp/teams.json" | sort -u); do
-      p=$(echo "$f" | tr '-' '/')
-      if [ ! -s "$d/$f" ]; then
-        dltmp="$d/.$f.$$.tmp"; dlock="$d/.$f.lock"
-        if mkdir "$dlock" 2>/dev/null; then
-          if [ ! -s "$d/$f" ]; then
-            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 -fsm 20 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
-          fi
-          rmdir "$dlock"
-        fi &
-        n=$((n + 1))
-        if [ "$n" -ge 8 ]; then wait; n=0; fi
-      fi
-    done
-    wait
-    jq -r '.logo | select(. != "")' "$tmp"/t-*.jsonl "$tmp/teams.json" 2>/dev/null | grep -E '^countries-500-.*\.png$' | sort -u | sh ~/.config/omalauncher/widgets/nat-crests.sh >/dev/null 2>&1 || true
-    cat "$tmp/teams.json"
-    rm -rf "$tmp"
-  """)every 168h json timeout 900s status
-source extra=cmd("""
-    set -o pipefail
-    tmp=$(mktemp -d /tmp/espn.XXXXXX)
-    cleanup() {
-      rc=$?
-      trap - EXIT INT TERM
-      kill $(jobs -p) 2>/dev/null
-      case "$tmp" in /tmp/espn.*) rm -rf -- "$tmp";; esac
-      exit $rc
-    }
-    trap cleanup EXIT INT TERM
-    j=$(od -An -N1 -tu1 /dev/urandom 2>/dev/null | tr -d ' '); sleep $(( ${j:-0} % 3 ))
-    NOW=$(date +%s)
-    WANTLG="""+sh(favLg)+""";
-    ALLLG="fra.1 fra.2 ned.1 por.1 tur.1 bel.1 sco.1 gre.1 sui.1 aut.1 den.1 nor.1 swe.1 rou.1 cze.1 isr.1 cyp.1 uefa.europa uefa.europa.conf uefa.nations fifa.worldq.uefa fifa.friendly eng.1 esp.1 ger.1 ita.1 uefa.champions fra.coupe_de_france eng.fa eng.league_cup esp.copa_del_rey ger.dfb_pokal ita.coppa_italia"
-    LEAGUES="fra.1 fra.2 uefa.europa uefa.europa.conf uefa.nations fifa.worldq.uefa fifa.friendly eng.1 esp.1 ger.1 ita.1 uefa.champions fra.coupe_de_france eng.fa eng.league_cup esp.copa_del_rey ger.dfb_pokal ita.coppa_italia"
-    for l in $(printf '%s' "$WANTLG" | tr ',' ' '); do
-      case " $ALLLG " in *" $l "*) case " $LEAGUES " in *" $l "*) ;; *) LEAGUES="$LEAGUES $l";; esac;; esac
-    done
-    tagof() {
-      if [ "$1" = "fra.1" ]; then printf 'L1'
-      elif [ "$1" = "fra.2" ]; then printf 'L2'
-      elif [ "$1" = "fra.coupe_de_france" ]; then printf 'CDF'
-      elif [ "$1" = "eng.fa" ]; then printf 'FA'
-      elif [ "$1" = "eng.league_cup" ]; then printf 'LC'
-      elif [ "$1" = "esp.copa_del_rey" ]; then printf 'CDR'
-      elif [ "$1" = "ger.dfb_pokal" ]; then printf 'DFB'
-      elif [ "$1" = "ita.coppa_italia" ]; then printf 'CI' 
-      elif [ "$1" = "uefa.europa" ]; then printf 'EUR'
-      elif [ "$1" = "uefa.europa.conf" ]; then printf 'CONF'
-      elif [ "$1" = "uefa.champions" ]; then printf 'C1'
-      elif [ "$1" = "uefa.nations" ]; then printf 'NAT'
-      elif [ "$1" = "fifa.worldq.uefa" ]; then printf 'QCM'
-      elif [ "$1" = "fifa.friendly" ]; then printf 'AMI'
-      elif [ "$1" = "eng.1" ]; then printf 'ENG'
-      elif [ "$1" = "esp.1" ]; then printf 'ESP'
-      elif [ "$1" = "ger.1" ]; then printf 'GER'
-      elif [ "$1" = "ita.1" ]; then printf 'ITA'
-      elif [ "$1" = "ned.1" ]; then printf 'NED'
-      elif [ "$1" = "por.1" ]; then printf 'POR'
-      elif [ "$1" = "tur.1" ]; then printf 'TUR'
-      elif [ "$1" = "bel.1" ]; then printf 'BEL'
-      elif [ "$1" = "sco.1" ]; then printf 'SCO'
-      elif [ "$1" = "gre.1" ]; then printf 'GRE'
-      elif [ "$1" = "sui.1" ]; then printf 'SUI'
-      elif [ "$1" = "aut.1" ]; then printf 'AUT'
-      elif [ "$1" = "den.1" ]; then printf 'DEN'
-      elif [ "$1" = "nor.1" ]; then printf 'NOR'
-      elif [ "$1" = "swe.1" ]; then printf 'SWE'
-      elif [ "$1" = "rou.1" ]; then printf 'ROU'
-      elif [ "$1" = "cze.1" ]; then printf 'CZE'
-      elif [ "$1" = "isr.1" ]; then printf 'ISR'
-      elif [ "$1" = "cyp.1" ]; then printf 'CYP'
-      else printf '%s' "$1"
-      fi
-    }
-    fetch() {
-      lg=$1
-      d=$2
-      tag=$(tagof "$lg")
-      curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 0 -fsm 20 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null | jq -c --arg lg "$lg" --arg tag "$tag" --arg want "$WANT" '($want | split(",") | map(select(. != ""))) as $wl | def T: {abbr: .team.abbreviation, name: (if .team.abbreviation == "LYON" then "Olympique Lyonnais" else .team.shortDisplayName end), score, winner: (.winner // false), logo: (((.team.logo // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9]+[.]png$") then gsub("/"; "-") else "" end)}; .events[]? | .competitions[0] as $c | select($c.status.type.state == "post" or $c.status.type.state == "in") | {id: ($lg + ":" + (.id | tostring)), league: $lg, tag: $tag, stage: (.season.slug // ""), at: (.date[0:16] + ":00Z" | fromdateiso8601), state: $c.status.type.state, detail: $c.status.type.shortDetail, squads: ([$c.competitors[] | .team.abbreviation]), teams: [$c.competitors[] | {side: .homeAway} + T], home: ([$c.competitors[] | select(.homeAway == "home")][0] | T), away: ([$c.competitors[] | select(.homeAway == "away")][0] | T)}'
-    }
-    n=0
-    run() {
-      fetch "$1" "$2" | jq -c --arg m "$2" '. + {month: $m}' > "$tmp/$1-$2.jsonl" &
-      n=$((n + 1))
-      if [ "$n" -ge 5 ]; then wait; n=0; sleep 1; fi
-    }
-    RR="fra.1 fra.2 fra.coupe_de_france eng.fa eng.league_cup esp.copa_del_rey ger.dfb_pokal ita.coppa_italia eng.1 esp.1 ger.1 ita.1"
-    MONTHS5=$(for off in 0 30 60 90 120; do date -d "$off day ago" +%Y%m; done | sort -u)
-    MONTHS2=$(for off in 0 30; do date -d "$off day ago" +%Y%m; done | sort -u)
-    # Mois passes deja en cache : immuables, on ne refetch que le courant.
-    CV=1
-    cvalid() { [ -s "$1" ] && [ -s "$1.meta" ] && [ "$(jq -r '.v // 0' "$1.meta" 2>/dev/null)" = "$CV" ]; }
-    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(( $(date +%s) - ${2:-0} ))" ]; }
-    cmark() { ttl=${2:-604800}; now=$(date +%s); printf '{"v":%s,"at":%s,"ttl":%s,"exp":%s}' "$CV" "$now" "$ttl" "$((now+ttl))" > "$1.meta.$$.tmp" && mv "$1.meta.$$.tmp" "$1.meta"; }
-    cache=~/.cache/espn-extra-base.json
-    CUR=$(date +%Y%m)
-    KEEPM=$(date -d "120 day ago" +%Y%m)
-    if [ -s "$cache" ] && [ ! -s "$cache.meta" ] && jq -e '.lms and .items' "$cache" >/dev/null 2>&1; then cmark "$cache" 2592000; fi
-    if ! jq -e '.lms and .items' "$cache" >/dev/null 2>&1; then printf '{"lms":[],"items":[]}' > "$cache.tmp" && mv "$cache.tmp" "$cache"; fi
-    for lg in $LEAGUES; do
-      case " $RR " in *" $lg "*) MS="$MONTHS5";; *) MS="$MONTHS2";; esac
-      for m in $MS; do
-        if [ "$m" -ge "$CUR" ] || ! jq -e --arg k "$lg:$m" '.lms | index($k) != null' "$cache" >/dev/null 2>&1; then
-          run "$lg" "$m"
-        fi
-      done
-    done
-    wait
-    cat "$tmp"/*.jsonl 2>/dev/null | jq -cs 'unique_by(.id)' > "$tmp/fresh.json"
-    # Meme cache mensuel que seasonAll : le passe ne se retelemcharge pas,
-    # echec = on ressert le dernier bon resultat.
-    jq -c --slurpfile fr "$tmp/fresh.json" --arg cur "$CUR" --arg keep "$KEEPM" '
-      ($fr[0] // []) as $fresh
-      | (.lms // []) as $lms | (.items // []) as $old
-      | ([$fresh[] | select(.id != null)] | unique_by(.id)) as $fu
-      | ([$fu[] | ((.league // "") + ":" + (.month // ""))] | unique) as $flms
-      | ([$old[] | select(.id != null and ((.league // "") + ":" + (.month // "")) as $lm | ($flms | index($lm)) == null)] | unique_by(.id)) as $kept
-      | ((($fu + $kept) | unique_by(.id)) | map(select((.month // "0") >= $keep))) as $items
-      | {cache: {lms: (($lms + ($flms | map(select((split(":")[1] // "0") < $cur)))) | unique | map(select((split(":")[1] // "0") >= $keep))), items: $items}, out: ($items | sort_by(.at))}
-    ' "$cache" > "$tmp/merged.json" 2>/dev/null || printf '{"out":[]}' > "$tmp/merged.json"
-    FRESH=$(jq 'length // 0' "$tmp/fresh.json" 2>/dev/null || echo 0)
-    if [ "$(jq '.out | length // 0' "$tmp/merged.json" 2>/dev/null || printf 0)" -gt 0 ]; then
-      jq -c '.cache' "$tmp/merged.json" > "$tmp/cache.json" && mv "$tmp/cache.json" "$cache"
-      [ "$FRESH" -gt 0 ] && cmark "$cache" 2592000
-      jq -c '.out' "$tmp/merged.json" > "$tmp/baseraw.json"
-    elif cvalid ~/.cache/espn-extra.json && ! cstale ~/.cache/espn-extra.json 604800 && [ -s ~/.cache/espn-extra.json ]; then
-      cat ~/.cache/espn-extra.json
-      rm -rf "$tmp"
-      exit 0
-    else
-      rm -rf "$tmp"
-      exit 1
-    fi
-    jq -c 'unique_by(.id) | group_by(.league) | map(sort_by(.at) | reverse | .[0:30]) | add // []' "$tmp/baseraw.json" > "$tmp/base.json"
-    [ "$(jq 'length // 0' "$tmp/base.json")" -gt 0 ] || exit 1
-    # Journees des 6 championnats a poule : K = matchs par journee, n =
-    # journee en cours (mode des matchs joues au classement). Les K plus
-    # recents forment Jn, les K precedents Jn-1, etc. Exact hors reports.
-    n=0
-    rrun() {
-      lg=$1
-      if [ "$lg" = "fra.1" ] || [ "$lg" = "fra.2" ] || [ "$lg" = "ger.1" ]; then k=9; elif [ "$lg" = "uefa.champions" ]; then k=18; else k=10; fi
-      nn=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 2 --retry-delay 0 --retry-max-time 30 --retry-connrefused -fsm 25 --compressed "https://site.api.espn.com/apis/v2/sports/soccer/$lg/standings" 2>/dev/null | jq '[.children[].standings.entries[] | select(.stats != null) | (.stats | map(select(.name == "gamesPlayed"))[0].value // 0 | floor)] | group_by(.) | max_by(length) | .[0] // 0')
-      [ "$nn" = "" ] && nn=0
-      if [ "$nn" -gt 0 ] 2>/dev/null; then
-        jq -c --arg lg "$lg" --argjson k "$k" --argjson n "$nn" '[.[] | select(.league == $lg)] | sort_by(.at) | length as $len | to_entries[] | {id: .value.id, round: ($n - ((($len - 1 - .key) / $k) | floor))} | select(.round > 0)' "$tmp/base.json" > "$tmp/rounds-$lg.json"
-      else
-        : > "$tmp/rounds-$lg.json"
-      fi &
-      n=$((n + 1))
-      if [ "$n" -ge 6 ]; then wait; n=0; fi
-    }
-    for lg in $RR; do
-      rrun "$lg"
-    done
-    wait
-    jq -sc 'map(select(.round != null and .round > 0)) | map({(.id): .round}) | add // {}' "$tmp"/rounds-*.json > "$tmp/roundmap.json"
-    jq -cs '.[1] as $r | .[0] | map(. + {round: ($r[.id] // null)}) | sort_by(.at) | reverse' "$tmp/base.json" "$tmp/roundmap.json" > "$tmp/extra.json"
-    if [ "$(jq 'length // 0' "$tmp/extra.json")" -gt 0 ]; then
-      cp "$tmp/extra.json" ~/.cache/espn-extra.json.tmp && mv ~/.cache/espn-extra.json.tmp ~/.cache/espn-extra.json
-      [ "$FRESH" -gt 0 ] && cmark ~/.cache/espn-extra.json 86400
-    elif cvalid ~/.cache/espn-extra.json && ! cstale ~/.cache/espn-extra.json 604800 && [ -s ~/.cache/espn-extra.json ]; then
-      cat ~/.cache/espn-extra.json
-      rm -rf "$tmp"
-      exit 0
-    else
-      rm -rf "$tmp"
-      exit 1
-    fi
-    d=~/.cache/espn-logos/soccer
-    mkdir -p "$d"
-    B=~/.cache/espn-logos/banner
-    mkdir -p "$B"
-    find "$d" -maxdepth 1 -name '.*.lock' -mmin +15 -exec rmdir {} + 2>/dev/null
-    find "$d" -maxdepth 1 -name '.*.tmp' -mmin +15 -delete 2>/dev/null
-    n=0
-    for f in $(jq -r '.[].teams[].logo | select(. != "")' "$tmp/extra.json" | sort -u); do
-      p=$(echo "$f" | tr '-' '/')
-      if [ ! -s "$d/$f" ]; then
-        dltmp="$d/.$f.$$.tmp"; dlock="$d/.$f.lock"
-        if mkdir "$dlock" 2>/dev/null; then
-          if [ ! -s "$d/$f" ]; then
-            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 -fsm 25 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
-          fi
-          rmdir "$dlock"
-        fi &
-        n=$((n + 1))
-        if [ "$n" -ge 8 ]; then wait; n=0; fi
-      fi
-    done
-    wait
-    cat "$tmp/extra.json"
-    rm -rf "$tmp"
-  """)every 1h json timeout 360s status
-let liveScript="""
-    set -o pipefail
-    tmp=$(mktemp -d /tmp/espn.XXXXXX)
-    cleanup() {
-      rc=$?
-      trap - EXIT INT TERM
-      kill $(jobs -p) 2>/dev/null
-      case "$tmp" in /tmp/espn.*) rm -rf -- "$tmp";; esac
-      exit $rc
-    }
-    trap cleanup EXIT INT TERM
-    now=$(date +%s)
-    IDX=~/.cache/espn-live-index.json
-    LAST=~/.cache/espn-live.json
-    if [ -s "$IDX" ] && ! jq -e --argjson now "$now" '
-          any(.[]; (.state//"") == "in"
-            or ((.at//0) <= ($now+120) and (.at//0) >= ($now-10800)))' \
-          "$IDX" >/dev/null 2>&1; then
-      if [ -s "$LAST" ]; then cat "$LAST"; else printf '{"at":%s,"items":[]}' "$now"; fi
-      rm -rf -- "$tmp"
-      exit 0
-    fi
-    WANT="""+sh(favStr)+""";
-    WANTID="""+sh(favTid)+""";
-    WANTNOTID="""+sh(favNoTid)+""";
-    LGD=$(jq -rcs --arg want "$WANT" --arg wantid "$WANTID" --arg wantnotid "$WANTNOTID" --argjson now "$now" '
-      ($want | split(",") | map(select(. != ""))) as $wl |
-      ($wantid | split(",") | map(select(. != ""))) as $wlid |
-      ($wantnotid | split(",") | map(select(. != ""))) as $wln |
-      map(if type == "object" then (.items // []) else . end) | add // []
-      | map(select((.league // "") != "" and (.at // 0) > 0 and (.state == "in" or (.state == "pre" and (.at // 0) <= $now and (.at // 0) >= $now - 5400))))
-      | map(select((($wlid | length) > 0 and ([(.tids // [])[] | IN($wlid[])] | any)) or (($wln | length) > 0 and ([(.squads // [])[] | IN($wln[])] | any)) or ((($wlid | length) == 0 and ($wln | length) == 0) and ([(.squads // [])[] | IN($wl[])] | any))))
-      | map(.league + "\t" + ((.at // 0) | gmtime | strftime("%Y%m%d")))
-      | unique
-      | .[]' \
-      ~/.cache/espn-games.json ~/.cache/espn-extra-base.json 2>/dev/null)
-    printf '%s\n' "$LGD" | sort -u > "$tmp/lgd"
-    tagof() {
-      if [ "$1" = "fra.1" ]; then printf 'L1'
-      elif [ "$1" = "fra.2" ]; then printf 'L2'
-      elif [ "$1" = "fra.coupe_de_france" ]; then printf 'CDF'
-      elif [ "$1" = "eng.fa" ]; then printf 'FA'
-      elif [ "$1" = "eng.league_cup" ]; then printf 'LC'
-      elif [ "$1" = "esp.copa_del_rey" ]; then printf 'CDR'
-      elif [ "$1" = "ger.dfb_pokal" ]; then printf 'DFB'
-      elif [ "$1" = "ita.coppa_italia" ]; then printf 'CI' 
-      elif [ "$1" = "ned.1" ]; then printf 'NED'
-      elif [ "$1" = "por.1" ]; then printf 'POR'
-      elif [ "$1" = "tur.1" ]; then printf 'TUR'
-      elif [ "$1" = "bel.1" ]; then printf 'BEL'
-      elif [ "$1" = "sco.1" ]; then printf 'SCO'
-      elif [ "$1" = "gre.1" ]; then printf 'GRE'
-      elif [ "$1" = "sui.1" ]; then printf 'SUI'
-      elif [ "$1" = "aut.1" ]; then printf 'AUT'
-      elif [ "$1" = "den.1" ]; then printf 'DEN'
-      elif [ "$1" = "nor.1" ]; then printf 'NOR'
-      elif [ "$1" = "swe.1" ]; then printf 'SWE'
-      elif [ "$1" = "rou.1" ]; then printf 'ROU'
-      elif [ "$1" = "cze.1" ]; then printf 'CZE'
-      elif [ "$1" = "isr.1" ]; then printf 'ISR'
-      elif [ "$1" = "cyp.1" ]; then printf 'CYP'
-      elif [ "$1" = "uefa.europa" ]; then printf 'EUR'
-      elif [ "$1" = "uefa.europa.conf" ]; then printf 'CONF'
-      elif [ "$1" = "uefa.champions" ]; then printf 'C1'
-      elif [ "$1" = "uefa.nations" ]; then printf 'NAT'
-      elif [ "$1" = "fifa.worldq.uefa" ]; then printf 'QCM'
-      elif [ "$1" = "fifa.friendly" ]; then printf 'AMI'
-      elif [ "$1" = "eng.1" ]; then printf 'ENG'
-      elif [ "$1" = "esp.1" ]; then printf 'ESP'
-      elif [ "$1" = "ger.1" ]; then printf 'GER'
-      elif [ "$1" = "ita.1" ]; then printf 'ITA'
-      elif [ "$1" = "ned.1" ]; then printf 'NED'
-      elif [ "$1" = "por.1" ]; then printf 'POR'
-      elif [ "$1" = "tur.1" ]; then printf 'TUR'
-      elif [ "$1" = "bel.1" ]; then printf 'BEL'
-      elif [ "$1" = "sco.1" ]; then printf 'SCO'
-      elif [ "$1" = "gre.1" ]; then printf 'GRE'
-      elif [ "$1" = "sui.1" ]; then printf 'SUI'
-      elif [ "$1" = "aut.1" ]; then printf 'AUT'
-      elif [ "$1" = "den.1" ]; then printf 'DEN'
-      elif [ "$1" = "nor.1" ]; then printf 'NOR'
-      elif [ "$1" = "swe.1" ]; then printf 'SWE'
-      elif [ "$1" = "rou.1" ]; then printf 'ROU'
-      elif [ "$1" = "cze.1" ]; then printf 'CZE'
-      elif [ "$1" = "isr.1" ]; then printf 'ISR'
-      elif [ "$1" = "cyp.1" ]; then printf 'CYP'
-      else printf '%s' "$1"
-      fi
-    }
-    fetch() {
-      lg=$1
-      d=$2
-      tag=$(tagof "$lg")
-      curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 0 -fsm 20 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null | jq -c --arg lg "$lg" --arg tag "$tag" --arg want "$WANT" '($want | split(",") | map(select(. != ""))) as $wl | def T: {abbr: .team.abbreviation, name: (if .team.abbreviation == "LYON" then "Olympique Lyonnais" else .team.shortDisplayName end), score, winner: (.winner // false), logo: (((.team.logo // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9]+[.]png$") then gsub("/"; "-") else "" end)}; .events[]? | .competitions[0] as $c | select($c.status.type.state == "in" or $c.status.type.state == "post") | {id: ($lg + ":" + (.id | tostring)), league: $lg, tag: $tag, stage: (.season.slug // ""), at: (.date[0:16] + ":00Z" | fromdateiso8601), state: $c.status.type.state, detail: $c.status.type.shortDetail, squads: ([$c.competitors[] | .team.abbreviation]), teams: [$c.competitors[] | {side: .homeAway} + T], home: ([$c.competitors[] | select(.homeAway == "home")][0] | T), away: ([$c.competitors[] | select(.homeAway == "away")][0] | T), plays: [($c.details // [])[]? | {t: (.type.text // ""), m: (.clock.displayValue // ""), team: ((.team.id // "") | tostring), goal: (.scoringPlay // false), red: (.redCard // false), yellow: (.yellowCard // false), pen: (.penaltyKick // false), own: (.ownGoal // false), who: ((.athletesInvolved // [])[0].shortName? // null), assist: ((.athletesInvolved // [])[1].shortName? // null)}]}'
-    }
-    n=0
-    run() {
-      fetch "$1" "$2" > "$tmp/$1-$2.jsonl" &
-      n=$((n + 1))
-      if [ "$n" -ge 3 ]; then wait; n=0; sleep 0.5; fi
-    }
-    while IFS=$'\t' read -r lg day; do
-      [ -n "$lg" ] && [ -n "$day" ] && run "$lg" "$day"
-    done < "$tmp/lgd"
-    wait
-    jq -cs --argjson now "$now" '{at: $now, items: unique_by(.id)}' "$tmp"/*.jsonl \
-      > "$tmp/live.json" 2>/dev/null || printf '{"at":%s,"items":[]}' "$now" > "$tmp/live.json"
-    if [ "$(jq '.items|length' "$tmp/live.json" 2>/dev/null || echo 1)" -eq 0 ] \
-       && [ -s "$LAST" ] && [ $((now - $(jq '.at // 0' "$LAST"))) -lt 600 ]; then
-      cp "$LAST" "$tmp/live.json"
-    fi
-    cp "$tmp/live.json" "$LAST.tmp" && mv "$LAST.tmp" "$LAST"
-    cat "$LAST"
-    rm -rf -- "$tmp"
-  """
+source standingsCache=file("~/.cache/espn-standings.json") json
+source teamsDb=cmd("python3 ~/.config/omalauncher/widgets/football_import.py teams")every 168h json timeout 300s status
+source extra=cmd("python3 ~/.config/omalauncher/widgets/football_import.py extra --want-lg "+sh(favLg))every 1h json timeout 180s status
+let liveScript="python3 ~/.config/omalauncher/widgets/football_import.py live --want "+sh(favStr)+" --want-id "+sh(favTid)+" --want-not-id "+sh(favNoTid)
 source now=clock every 1m
 source liveIdx=file("~/.cache/espn-live-index.json")json
 let liveWin=count(myTeams)>0&&(flatten([games.out??[],extra.out??[]]).any(g=>g.at!=null&&(g.state=="in"||(g.state=="pre"&&g.at>now-10800&&g.at<=now+120)))||(liveIdx??[]).any(g=>g.at!=null&&(g.state=="in"||(g.state=="pre"&&g.at>now-10800&&g.at<=now+120))))
 let liveCmd=liveWin?"bash -c "+sh(liveScript):"printf '{\"items\":[],\"at\":0}'"
 source liveM=cmd(liveCmd) every 1m json timeout 90s status
-source knock=cmd("""
-    set -o pipefail
-    tmp=$(mktemp -d /tmp/espn.XXXXXX)
-    cleanup() {
-      rc=$?
-      trap - EXIT INT TERM
-      kill $(jobs -p) 2>/dev/null
-      case "$tmp" in /tmp/espn.*) rm -rf -- "$tmp";; esac
-      exit $rc
-    }
-    trap cleanup EXIT INT TERM
-    j=$(od -An -N1 -tu1 /dev/urandom 2>/dev/null | tr -d ' '); sleep $(( ${j:-0} % 3 ))
-    LEAGUES="uefa.champions uefa.europa uefa.europa.conf"
-    tagof() {
-      if [ "$1" = "uefa.champions" ]; then printf 'C1'
-      elif [ "$1" = "uefa.europa" ]; then printf 'EUR'
-      elif [ "$1" = "uefa.europa.conf" ]; then printf 'CONF'
-      else printf '%s' "$1"
-      fi
-    }
-    fetch() {
-      lg=$1
-      d=$2
-      tag=$(tagof "$lg")
-      if r=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 1 --retry-delay 0 --retry-max-time 20 --retry-connrefused -fsm 20 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null) && [ -n "$r" ]; then
-        printf '%s' "$r" | jq -c --arg lg "$lg" --arg tag "$tag" --arg want "$WANT" '($want | split(",") | map(select(. != ""))) as $wl | def T: {abbr: .team.abbreviation, name: (if .team.abbreviation == "LYON" then "Olympique Lyonnais" else .team.shortDisplayName end), score, winner: (.winner // false), logo: (((.team.logo // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9]+[.]png$") then gsub("/"; "-") else "" end)}; .events[]? | .season.slug as $round | .competitions[0] as $c | {id: ($lg + ":" + (.id | tostring)), league: $lg, tag: $tag, stage: $round, at: (.date[0:16] + ":00Z" | fromdateiso8601), state: $c.status.type.state, detail: $c.status.type.shortDetail, squads: ([$c.competitors[] | .team.abbreviation]), home: ([$c.competitors[] | select(.homeAway == "home")][0] | T), away: ([$c.competitors[] | select(.homeAway == "away")][0] | T), aggH: (($c.competitors[] | select(.homeAway == "home") | (.team.id | tostring)) as $hid | ([$c.series.competitors[]? | select(.id == $hid) | .aggregateScore] | .[0] // null)), aggA: (($c.competitors[] | select(.homeAway == "away") | (.team.id | tostring)) as $aid | ([$c.series.competitors[]? | select(.id == $aid) | .aggregateScore] | .[0] // null)), aggDone: ($c.series.completed // false)}' > "$tmp/$lg-$d.jsonl" && echo ok >> "$tmp/ok.log"
-      fi
-    }
-    n=0
-    run() {
-      fetch "$1" "$2" &
-      n=$((n + 1))
-      if [ "$n" -ge 10 ]; then wait; n=0; fi
-    }
-    Y=$(date +%Y)
-    M=$(date +%-m)
-    if [ "$M" -ge 8 ]; then S=$Y; else S=$((Y - 1)); fi
-    E=$((S + 1))
-    for lg in $LEAGUES; do
-      for m in "$E"02 "$E"03 "$E"04 "$E"05; do
-        run "$lg" "$m"
-      done
-    done
-    wait
-    # Au moins une reponse valide exigee (sinon echec) ; zero evenement
-    # est un succes normal hors saison (l'arbre s'affichera plus tard).
-    [ -s "$tmp/ok.log" ] || exit 1
-    cat "$tmp"/*.jsonl 2>/dev/null | jq -cs 'unique_by(.id) | sort_by(.at)' > "$tmp/knock.json" 2>/dev/null || echo '[]' > "$tmp/knock.json"
-    # Fusion anti-trous : le frais gagne par id, le cache comble les tours
-    # absents ; on ne garde que la saison en cours (pas l'arbre precedent).
-    keep=$(date -d "$S-09-01" +%s)
-    CV=1
-    cvalid() { [ -s "$1" ] && [ -s "$1.meta" ] && [ "$(jq -r '.v // 0' "$1.meta" 2>/dev/null)" = "$CV" ]; }
-    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(( $(date +%s) - ${2:-0} ))" ]; }
-    cmark() { ttl=${2:-604800}; now=$(date +%s); printf '{"v":%s,"at":%s,"ttl":%s,"exp":%s}' "$CV" "$now" "$ttl" "$((now+ttl))" > "$1.meta.$$.tmp" && mv "$1.meta.$$.tmp" "$1.meta"; }
-    cache=~/.cache/espn-knock.json
-    if [ -s "$cache" ] && [ ! -s "$cache.meta" ] && jq -e 'type == "array"' "$cache" >/dev/null 2>&1; then cmark "$cache" 604800; fi
-    OLD="$cache"
-    if ! cvalid "$cache" || cstale "$cache" 604800 || ! jq -e 'type == "array"' "$cache" >/dev/null 2>&1; then OLD=/dev/null; fi
-    jq -cs --argjson keep "$keep" '.[1] as $old | (.[0] // []) as $fu | ([$fu[] | .id] | unique) as $fresh | ($fu + ([($old // [])[]] | map(.id as $id | select($id != null and (.at // 0) >= $keep and ($fresh | index($id)) == null)))) | unique_by(.id) | sort_by(.at)' "$tmp/knock.json" "$OLD" > "$tmp/merged.json" 2>/dev/null || printf '[]' > "$tmp/merged.json"
-    FRESH=$(jq 'length // 0' "$tmp/knock.json" 2>/dev/null || echo 0)
-    if [ "$(jq 'length // 0' "$tmp/merged.json")" -gt 0 ]; then
-      cp "$tmp/merged.json" "$cache.tmp" && mv "$cache.tmp" "$cache"
-      [ "$FRESH" -gt 0 ] && cmark "$cache" 604800
-      cp "$tmp/merged.json" "$tmp/knock.json"
-    elif cvalid "$cache" && ! cstale "$cache" 604800 && [ -s "$cache" ] && [ "$(jq 'length // 0' "$cache" 2>/dev/null || printf 0)" -gt 0 ]; then
-      cp "$cache" "$tmp/knock.json"
-    fi
-    d=~/.cache/espn-logos/soccer
-    mkdir -p "$d"
-    B=~/.cache/espn-logos/banner
-    mkdir -p "$B"
-    find "$d" -maxdepth 1 -name '.*.lock' -mmin +15 -exec rmdir {} + 2>/dev/null
-    find "$d" -maxdepth 1 -name '.*.tmp' -mmin +15 -delete 2>/dev/null
-    n=0
-    for f in $(jq -r '.[].home.logo, .[].away.logo | select(. != null and . != "")' "$tmp/knock.json" | sort -u); do
-      if [ ! -s "$d/$f" ]; then
-        p=$(echo "$f" | tr '-' '/')
-        dltmp="$d/.$f.$$.tmp"; dlock="$d/.$f.lock"
-        if mkdir "$dlock" 2>/dev/null; then
-          if [ ! -s "$d/$f" ]; then
-            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 -fsm 25 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
-          fi
-          rmdir "$dlock"
-        fi &
-        n=$((n + 1))
-        if [ "$n" -ge 8 ]; then wait; n=0; fi
-      fi
-    done
-    wait
-    cat "$tmp/knock.json"
-    rm -rf "$tmp"
-  """)every 12h json timeout 120s status
+source knock=cmd("python3 ~/.config/omalauncher/widgets/football_import.py knock")every 12h json timeout 120s status
 source cupAll=file("~/.cache/espn-nextup.json")json
-source nextup=cmd("""
-    set -o pipefail
-    tmp=$(mktemp -d /tmp/espn.XXXXXX)
-    cleanup() {
-      rc=$?
-      trap - EXIT INT TERM
-      kill $(jobs -p) 2>/dev/null
-      case "$tmp" in /tmp/espn.*) rm -rf -- "$tmp";; esac
-      exit $rc
-    }
-    trap cleanup EXIT INT TERM
-    j=$(od -An -N1 -tu1 /dev/urandom 2>/dev/null | tr -d ' '); sleep $(( ${j:-0} % 3 ))
-    WANTLG="""+sh(favLg)+""";
-    ALLLG="fra.1 fra.2 ned.1 por.1 tur.1 bel.1 sco.1 gre.1 sui.1 aut.1 den.1 nor.1 swe.1 rou.1 cze.1 isr.1 cyp.1 uefa.europa uefa.europa.conf uefa.nations fifa.worldq.uefa fifa.friendly eng.1 esp.1 ger.1 ita.1 uefa.champions fra.coupe_de_france eng.fa eng.league_cup esp.copa_del_rey ger.dfb_pokal ita.coppa_italia"
-    LEAGUES="fra.1 fra.2 uefa.europa uefa.europa.conf uefa.nations fifa.worldq.uefa fifa.friendly eng.1 esp.1 ger.1 ita.1 uefa.champions fra.coupe_de_france eng.fa eng.league_cup esp.copa_del_rey ger.dfb_pokal ita.coppa_italia"
-    for l in $(printf '%s' "$WANTLG" | tr ',' ' '); do
-      case " $ALLLG " in *" $l "*) case " $LEAGUES " in *" $l "*) ;; *) LEAGUES="$LEAGUES $l";; esac;; esac
-    done
-    tagof() {
-      if [ "$1" = "fra.1" ]; then printf 'L1'
-      elif [ "$1" = "fra.2" ]; then printf 'L2'
-      elif [ "$1" = "fra.coupe_de_france" ]; then printf 'CDF'
-      elif [ "$1" = "eng.fa" ]; then printf 'FA'
-      elif [ "$1" = "eng.league_cup" ]; then printf 'LC'
-      elif [ "$1" = "esp.copa_del_rey" ]; then printf 'CDR'
-      elif [ "$1" = "ger.dfb_pokal" ]; then printf 'DFB'
-      elif [ "$1" = "ita.coppa_italia" ]; then printf 'CI' 
-      elif [ "$1" = "uefa.europa" ]; then printf 'EUR'
-      elif [ "$1" = "uefa.europa.conf" ]; then printf 'CONF'
-      elif [ "$1" = "uefa.champions" ]; then printf 'C1'
-      elif [ "$1" = "uefa.nations" ]; then printf 'NAT'
-      elif [ "$1" = "fifa.worldq.uefa" ]; then printf 'QCM'
-      elif [ "$1" = "fifa.friendly" ]; then printf 'AMI'
-      elif [ "$1" = "eng.1" ]; then printf 'ENG'
-      elif [ "$1" = "esp.1" ]; then printf 'ESP'
-      elif [ "$1" = "ger.1" ]; then printf 'GER'
-      elif [ "$1" = "ita.1" ]; then printf 'ITA'
-      elif [ "$1" = "ned.1" ]; then printf 'NED'
-      elif [ "$1" = "por.1" ]; then printf 'POR'
-      elif [ "$1" = "tur.1" ]; then printf 'TUR'
-      elif [ "$1" = "bel.1" ]; then printf 'BEL'
-      elif [ "$1" = "sco.1" ]; then printf 'SCO'
-      elif [ "$1" = "gre.1" ]; then printf 'GRE'
-      elif [ "$1" = "sui.1" ]; then printf 'SUI'
-      elif [ "$1" = "aut.1" ]; then printf 'AUT'
-      elif [ "$1" = "den.1" ]; then printf 'DEN'
-      elif [ "$1" = "nor.1" ]; then printf 'NOR'
-      elif [ "$1" = "swe.1" ]; then printf 'SWE'
-      elif [ "$1" = "rou.1" ]; then printf 'ROU'
-      elif [ "$1" = "cze.1" ]; then printf 'CZE'
-      elif [ "$1" = "isr.1" ]; then printf 'ISR'
-      elif [ "$1" = "cyp.1" ]; then printf 'CYP'
-      else printf '%s' "$1"
-      fi
-    }
-    fetch() {
-      lg=$1
-      d=$2
-      tag=$(tagof "$lg")
-      if r=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 0 -fsm 20 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null) && [ -n "$r" ]; then
-        printf '%s' "$r" | jq -c --arg lg "$lg" --arg tag "$tag" --arg want "$WANT" '($want | split(",") | map(select(. != ""))) as $wl | def T: {abbr: .team.abbreviation, name: (if .team.abbreviation == "LYON" then "Olympique Lyonnais" else .team.shortDisplayName end), score, winner: (.winner // false), logo: (((.team.logo // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9]+[.]png$") then gsub("/"; "-") else "" end)}; .events[]? | .competitions[0] as $c | select($c.status.type.state == "pre") | {id: ($lg + ":" + (.id | tostring)), league: $lg, tag: $tag, stage: (.season.slug // ""), at: (.date[0:16] + ":00Z" | fromdateiso8601), state: $c.status.type.state, detail: $c.status.type.shortDetail, squads: ([$c.competitors[] | .team.abbreviation]), home: ([$c.competitors[] | select(.homeAway == "home")][0] | T), away: ([$c.competitors[] | select(.homeAway == "away")][0] | T)}' > "$tmp/$lg-$d.jsonl" && echo ok >> "$tmp/ok.log"
-      fi
-    }
-    n=0
-    run() {
-      fetch "$1" "$2" > "$tmp/$1-$2.jsonl" &
-      n=$((n + 1))
-      if [ "$n" -ge 5 ]; then wait; n=0; sleep 1; fi
-    }
-    # Mois courant inclus (sinon la journee en cours, ex. J3 C1 du mois en
-    # cours, est sautee) + 3 mois suivants.
-    MONTHS=$(for off in 0 30 60 90; do date -d "$off day" +%Y%m; done | sort -u)
-    for lg in $LEAGUES; do
-      for m in $MONTHS; do
-        run "$lg" "$m"
-      done
-    done
-    wait
-    [ -s "$tmp/ok.log" ] || exit 1
-    cat "$tmp"/*.jsonl 2>/dev/null | jq -cs 'unique_by(.id) | group_by(.league) | map(if (.[0].league == "uefa.champions" or .[0].league == "uefa.europa" or .[0].league == "uefa.europa.conf") then (sort_by(.at) | .[0:18]) else (sort_by(.at) | .[0:8]) end) | add // []' > "$tmp/next.json" 2>/dev/null || echo '[]' > "$tmp/next.json"
-    # Fusion anti-trous : le frais gagne par id, le cache comble les ligues
-    # absentes ; on purge les affiches passees de plus d'un jour (jouees).
-    now=$(date +%s)
-    CV=1
-    cvalid() { [ -s "$1" ] && [ -s "$1.meta" ] && [ "$(jq -r '.v // 0' "$1.meta" 2>/dev/null)" = "$CV" ]; }
-    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(( $(date +%s) - ${2:-0} ))" ]; }
-    cmark() { ttl=${2:-604800}; now=$(date +%s); printf '{"v":%s,"at":%s,"ttl":%s,"exp":%s}' "$CV" "$now" "$ttl" "$((now+ttl))" > "$1.meta.$$.tmp" && mv "$1.meta.$$.tmp" "$1.meta"; }
-    cache=~/.cache/espn-nextup.json
-    if [ -s "$cache" ] && [ ! -s "$cache.meta" ] && jq -e 'type == "array"' "$cache" >/dev/null 2>&1; then cmark "$cache" 86400; fi
-    OLD="$cache"
-    if ! cvalid "$cache" || cstale "$cache" 604800 || ! jq -e 'type == "array"' "$cache" >/dev/null 2>&1; then OLD=/dev/null; fi
-    jq -cs --argjson cut "$((now - 86400))" '.[1] as $old | (.[0] // []) as $fu | ([$fu[] | .id] | unique) as $fresh | ($fu + ([($old // [])[]] | map(.id as $id | select($id != null and (.at // 0) > $cut and ($fresh | index($id)) == null)))) | unique_by(.id) | sort_by(.at)' "$tmp/next.json" "$OLD" > "$tmp/merged.json" 2>/dev/null || printf '[]' > "$tmp/merged.json"
-    FRESH=$(jq 'length // 0' "$tmp/next.json" 2>/dev/null || echo 0)
-    if [ "$(jq 'length // 0' "$tmp/merged.json")" -gt 0 ]; then
-      cp "$tmp/merged.json" "$cache.tmp" && mv "$cache.tmp" "$cache"
-      [ "$FRESH" -gt 0 ] && cmark "$cache" 86400
-      cp "$tmp/merged.json" "$tmp/next.json"
-    elif cvalid "$cache" && ! cstale "$cache" 604800 && [ -s "$cache" ] && [ "$(jq 'length // 0' "$cache" 2>/dev/null || printf 0)" -gt 0 ]; then
-      jq -c --argjson cut "$((now - 86400))" 'map(select((.at // 0) > $cut))' "$cache" > "$tmp/next.json"
-    fi
-    d=~/.cache/espn-logos/soccer
-    mkdir -p "$d"
-    B=~/.cache/espn-logos/banner
-    mkdir -p "$B"
-    find "$d" -maxdepth 1 -name '.*.lock' -mmin +15 -exec rmdir {} + 2>/dev/null
-    find "$d" -maxdepth 1 -name '.*.tmp' -mmin +15 -delete 2>/dev/null
-    n=0
-    for f in $(jq -r '.[].home.logo, .[].away.logo | select(. != null and . != "")' "$tmp/next.json" | sort -u); do
-      if [ ! -s "$d/$f" ]; then
-        p=$(echo "$f" | tr '-' '/')
-        dltmp="$d/.$f.$$.tmp"; dlock="$d/.$f.lock"
-        if mkdir "$dlock" 2>/dev/null; then
-          if [ ! -s "$d/$f" ]; then
-            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 -fsm 25 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
-          fi
-          rmdir "$dlock"
-        fi &
-        n=$((n + 1))
-        if [ "$n" -ge 8 ]; then wait; n=0; fi
-      fi
-    done
-    wait
-    cat "$tmp/next.json"
-    rm -rf "$tmp"
-  """)every 12h json timeout 360s status
-source histfull=cmd("""
-    set -o pipefail
-    tmp=$(mktemp -d /tmp/espn.XXXXXX)
-    cleanup() {
-      rc=$?
-      trap - EXIT INT TERM
-      kill $(jobs -p) 2>/dev/null
-      case "$tmp" in /tmp/espn.*) rm -rf -- "$tmp";; esac
-      exit $rc
-    }
-    trap cleanup EXIT INT TERM
-    j=$(od -An -N1 -tu1 /dev/urandom 2>/dev/null | tr -d ' '); sleep $(( ${j:-0} % 3 ))
-    WANTLG="""+sh(favLg)+""";
-    ALLLG="fra.1 fra.2 ned.1 por.1 tur.1 bel.1 sco.1 gre.1 sui.1 aut.1 den.1 nor.1 swe.1 rou.1 cze.1 isr.1 cyp.1 uefa.europa uefa.europa.conf uefa.nations fifa.worldq.uefa fifa.friendly eng.1 esp.1 ger.1 ita.1 uefa.champions fra.coupe_de_france eng.fa eng.league_cup esp.copa_del_rey ger.dfb_pokal ita.coppa_italia"
-    RR="fra.1 fra.2 fra.coupe_de_france eng.fa eng.league_cup esp.copa_del_rey ger.dfb_pokal ita.coppa_italia eng.1 esp.1 ger.1 ita.1 uefa.champions uefa.europa uefa.europa.conf"
-    for l in $(printf '%s' "$WANTLG" | tr ',' ' '); do
-      case " $ALLLG " in *" $l "*) case " $RR " in *" $l "*) ;; *) RR="$RR $l";; esac;; esac
-    done
-    tagof() {
-      if [ "$1" = "fra.1" ]; then printf 'L1'
-      elif [ "$1" = "fra.2" ]; then printf 'L2'
-      elif [ "$1" = "fra.coupe_de_france" ]; then printf 'CDF'
-      elif [ "$1" = "eng.fa" ]; then printf 'FA'
-      elif [ "$1" = "eng.league_cup" ]; then printf 'LC'
-      elif [ "$1" = "esp.copa_del_rey" ]; then printf 'CDR'
-      elif [ "$1" = "ger.dfb_pokal" ]; then printf 'DFB'
-      elif [ "$1" = "ita.coppa_italia" ]; then printf 'CI' 
-      elif [ "$1" = "uefa.europa" ]; then printf 'EUR'
-      elif [ "$1" = "uefa.europa.conf" ]; then printf 'CONF'
-      elif [ "$1" = "uefa.champions" ]; then printf 'C1'
-      elif [ "$1" = "uefa.nations" ]; then printf 'NAT'
-      elif [ "$1" = "fifa.worldq.uefa" ]; then printf 'QCM'
-      elif [ "$1" = "fifa.friendly" ]; then printf 'AMI'
-      elif [ "$1" = "eng.1" ]; then printf 'ENG'
-      elif [ "$1" = "esp.1" ]; then printf 'ESP'
-      elif [ "$1" = "ger.1" ]; then printf 'GER'
-      elif [ "$1" = "ita.1" ]; then printf 'ITA'
-      elif [ "$1" = "ned.1" ]; then printf 'NED'
-      elif [ "$1" = "por.1" ]; then printf 'POR'
-      elif [ "$1" = "tur.1" ]; then printf 'TUR'
-      elif [ "$1" = "bel.1" ]; then printf 'BEL'
-      elif [ "$1" = "sco.1" ]; then printf 'SCO'
-      elif [ "$1" = "gre.1" ]; then printf 'GRE'
-      elif [ "$1" = "sui.1" ]; then printf 'SUI'
-      elif [ "$1" = "aut.1" ]; then printf 'AUT'
-      elif [ "$1" = "den.1" ]; then printf 'DEN'
-      elif [ "$1" = "nor.1" ]; then printf 'NOR'
-      elif [ "$1" = "swe.1" ]; then printf 'SWE'
-      elif [ "$1" = "rou.1" ]; then printf 'ROU'
-      elif [ "$1" = "cze.1" ]; then printf 'CZE'
-      elif [ "$1" = "isr.1" ]; then printf 'ISR'
-      elif [ "$1" = "cyp.1" ]; then printf 'CYP'
-      else printf '%s' "$1"
-      fi
-    }
-    fetch() {
-      lg=$1
-      d=$2
-      tag=$(tagof "$lg")
-      r=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 1 --retry-delay 0 --retry-max-time 20 --retry-connrefused -fsm 25 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$lg/scoreboard?dates=$d" 2>/dev/null) || return 1
-      printf '%s' "$r" | jq -e 'type == "object" and (has("events") or has("leagues"))' >/dev/null 2>&1 || return 1
-      printf '%s' "$r" | jq -c --arg lg "$lg" --arg tag "$tag" --arg want "$WANT" '($want | split(",") | map(select(. != ""))) as $wl | def T: {abbr: .team.abbreviation, name: (if .team.abbreviation == "LYON" then "Olympique Lyonnais" else .team.shortDisplayName end), score, winner: (.winner // false), logo: (((.team.logo // "") | sub(".*/teamlogos/"; "")) | if test("^(soccer|countries)/500/[a-z0-9]+[.]png$") then gsub("/"; "-") else "" end)}; .events[]? | .competitions[0] as $c | {id: ($lg + ":" + (.id | tostring)), league: $lg, tag: $tag, stage: (.season.slug // ""), at: (.date[0:16] + ":00Z" | fromdateiso8601), state: $c.status.type.state, detail: $c.status.type.shortDetail, squads: ([$c.competitors[] | .team.abbreviation]), home: ([$c.competitors[] | select(.homeAway == "home")][0] | T), away: ([$c.competitors[] | select(.homeAway == "away")][0] | T)}'
-    }
-    n=0
-    run() {
-      fetch "$1" "$2" | jq -c --arg m "$2" '. + {month: $m}' > "$tmp/$1-$2.jsonl" &
-      n=$((n + 1))
-      if [ "$n" -ge 10 ]; then wait; n=0; fi
-    }
-    Y=$(date +%Y)
-    M=$(date +%-m)
-    if [ "$M" -ge 8 ]; then S=$Y; else S=$((Y - 1)); fi
-    E=$((S + 1))
-    SEASON=""
-    for m in 08 09 10 11 12; do SEASON="$SEASON $S$m"; done
-    for m in 01 02 03 04 05 06 07; do SEASON="$SEASON $E$m"; done
-    # Mois passes deja en cache : immuables, on ne refetch que courant + futur.
-    CV=1
-    cvalid() { [ -s "$1" ] && [ -s "$1.meta" ] && [ "$(jq -r '.v // 0' "$1.meta" 2>/dev/null)" = "$CV" ]; }
-    cstale() { [ "$(jq -r '.exp // 0' "$1.meta" 2>/dev/null || echo 0)" -le "$(( $(date +%s) - ${2:-0} ))" ]; }
-    cmark() { ttl=${2:-604800}; now=$(date +%s); printf '{"v":%s,"at":%s,"ttl":%s,"exp":%s}' "$CV" "$now" "$ttl" "$((now+ttl))" > "$1.meta.$$.tmp" && mv "$1.meta.$$.tmp" "$1.meta"; }
-    cache=~/.cache/espn-hist-base.json
-    CUR=$(date +%Y%m)
-    if [ -s "$cache" ] && [ ! -s "$cache.meta" ] && jq -e '.lms and .items' "$cache" >/dev/null 2>&1; then cmark "$cache" 2592000; fi
-    if ! jq -e '.lms and .items' "$cache" >/dev/null 2>&1; then printf '{"lms":[],"items":[]}' > "$cache.tmp" && mv "$cache.tmp" "$cache"; fi
-    for lg in $RR; do
-      for m in $SEASON; do
-        if [ "$m" -ge "$CUR" ] || ! jq -e --arg k "$lg:$m" '.lms | index($k) != null' "$cache" >/dev/null 2>&1; then
-          run "$lg" "$m"
-        fi
-      done
-    done
-    wait
-    cat "$tmp"/*.jsonl 2>/dev/null | jq -cs 'unique_by(.id)' > "$tmp/fresh.json"
-    # Cache mensuel comme seasonAll : passe immuable servi depuis le cache.
-    jq -c --slurpfile fr "$tmp/fresh.json" --arg cur "$CUR" --arg keep "$S"08 '
-      ($fr[0] // []) as $fresh
-      | (.lms // []) as $lms | (.items // []) as $old
-      | ([$fresh[] | select(.id != null)] | unique_by(.id)) as $fu
-      | ([$fu[] | ((.league // "") + ":" + (.month // ""))] | unique) as $flms
-      | ([$old[] | select(.id != null and ((.league // "") + ":" + (.month // "")) as $lm | ($flms | index($lm)) == null)] | unique_by(.id)) as $kept
-      | ((($fu + $kept) | unique_by(.id)) | map(select((.month // "0") >= $keep))) as $items
-      | {cache: {lms: (($lms + ($flms | map(select((split(":")[1] // "0") < $cur)))) | unique | map(select((split(":")[1] // "0") >= $keep))), items: $items}, out: ($items | sort_by(.at))}
-    ' "$cache" > "$tmp/merged.json" 2>/dev/null || printf '{"out":[]}' > "$tmp/merged.json"
-    FRESH=$(jq 'length // 0' "$tmp/fresh.json" 2>/dev/null || echo 0)
-    if [ "$(jq '.out | length // 0' "$tmp/merged.json" 2>/dev/null || printf 0)" -gt 0 ]; then
-      jq -c '.cache' "$tmp/merged.json" > "$tmp/cache.json" && mv "$tmp/cache.json" "$cache"
-      [ "$FRESH" -gt 0 ] && cmark "$cache" 2592000
-      jq -c '.out' "$tmp/merged.json" > "$tmp/baseraw.json"
-    elif cvalid ~/.cache/espn-history.json && ! cstale ~/.cache/espn-history.json 2592000 && [ -s ~/.cache/espn-history.json ]; then
-      cat ~/.cache/espn-history.json
-      rm -rf "$tmp"
-      exit 0
-    else
-      rm -rf "$tmp"
-      exit 1
-    fi
-    jq -c 'unique_by(.id)' "$tmp/baseraw.json" > "$tmp/base.json"
-    [ "$(jq 'length // 0' "$tmp/base.json")" -gt 0 ] || exit 1
-    # Journees championnats : passes calibres sur le classement (n =
-    # journee en cours, les K plus recents = Jn, etc.), a venir en Jn+1,
-    # Jn+2... par paquets de K dans l'ordre chronologique. Exact hors reports.
-    # Journees coupes d'Europe (phase de ligue) : une journee = les matchs
-    # d'une meme semaine. Grappes chronologiques (trou > 4 j = nouvelle
-    # journee), sans classement : insensible aux reports et aux trous de
-    # fetch. Seule la phase de ligue est numerotee (le knockout garde son
-    # stage via knock).
-    n=0
-    rrun() {
-      lg=$1
-      if [ "$lg" = "uefa.champions" ] || [ "$lg" = "uefa.europa" ] || [ "$lg" = "uefa.europa.conf" ]; then
-        jq -c --arg lg "$lg" '[(.[] | select(.league == $lg and ((.stage // "league-phase") == "league-phase")))] | sort_by(.at) | reduce .[] as $m ({p: 0, n: 0, r: []}; ($m.at // 0) as $t | if .n == 0 then {p: $t, n: 1, r: [{id: $m.id, round: 1}]} elif ($t - .p) > 345600 then {p: $t, n: (.n + 1), r: (.r + [{id: $m.id, round: (.n + 1)}])} else {p: .p, n: .n, r: (.r + [{id: $m.id, round: .n}])} end) | .r[] | select(.round > 0)' "$tmp/base.json" > "$tmp/rounds-$lg.json" &
-        n=$((n + 1))
-        if [ "$n" -ge 6 ]; then wait; n=0; fi
-        return
-      fi
-      if [ "$lg" = "fra.1" ] || [ "$lg" = "fra.2" ] || [ "$lg" = "ger.1" ]; then k=9; elif [ "$lg" = "uefa.champions" ]; then k=18; else k=10; fi
-      nn=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 2 --retry-delay 0 --retry-max-time 30 --retry-connrefused -fsm 25 --compressed "https://site.api.espn.com/apis/v2/sports/soccer/$lg/standings" 2>/dev/null | jq '[.children[].standings.entries[] | select(.stats != null) | (.stats | map(select(.name == "gamesPlayed"))[0].value // 0 | floor)] | group_by(.) | max_by(length) | .[0] // 0')
-      [ "$nn" = "" ] && nn=0
-      if [ "$nn" -gt 0 ] 2>/dev/null; then
-        jq -c --arg lg "$lg" --argjson k "$k" --argjson n "$nn" '[.[] | select(.league == $lg)] as $all | ([$all[] | select(.state != "pre")] | sort_by(.at)) as $past | ([$all[] | select(.state == "pre")] | sort_by(.at)) as $fut | ($past | length) as $lp | ([$past | to_entries[] | {id: .value.id, round: ($n - ((($lp - 1 - .key) / $k) | floor))}] + [$fut | to_entries[] | {id: .value.id, round: ($n + 1 + ((.key / $k) | floor))}]) | map(select(.round > 0)) | .[]' "$tmp/base.json" > "$tmp/rounds-$lg.json"
-      else
-        : > "$tmp/rounds-$lg.json"
-      fi &
-      n=$((n + 1))
-      if [ "$n" -ge 6 ]; then wait; n=0; fi
-    }
-    for lg in $RR; do
-      rrun "$lg"
-    done
-    wait
-    d=~/.cache/espn-logos/soccer
-    mkdir -p "$d"
-    B=~/.cache/espn-logos/banner
-    mkdir -p "$B"
-    find "$d" -maxdepth 1 -name '.*.lock' -mmin +15 -exec rmdir {} + 2>/dev/null
-    find "$d" -maxdepth 1 -name '.*.tmp' -mmin +15 -delete 2>/dev/null
-    n=0
-    for f in $(jq -r '.[].home.logo, .[].away.logo | select(. != null and . != "")' "$tmp/base.json" | sort -u); do
-      if [ ! -s "$d/$f" ]; then
-        p=$(echo "$f" | tr '-' '/')
-        dltmp="$d/.$f.$$.tmp"; dlock="$d/.$f.lock"
-        if mkdir "$dlock" 2>/dev/null; then
-          if [ ! -s "$d/$f" ]; then
-            curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 -fsm 25 -o "$dltmp" "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=48&h=48" 2>/dev/null && [ -s "$dltmp" ] && mv "$dltmp" "$d/$f" || rm -f "$dltmp"; [ -s "$d/$f" ] && [ ! -s "$B/$f" ] && cp "$d/$f" "$B/$f"
-          fi
-          rmdir "$dlock"
-        fi &
-        n=$((n + 1))
-        if [ "$n" -ge 8 ]; then wait; n=0; fi
-      fi
-    done
-    wait
-    jq -sc 'map(select(.round != null and .round > 0)) | map({(.id): .round}) | add // {}' "$tmp"/rounds-*.json > "$tmp/roundmap.json"
-    jq -cs '.[1] as $r | .[0] | map(. + {round: ($r[.id] // null)}) | sort_by(.league) | group_by(.league) | map({key: .[0].league, value: (sort_by(.at) | reverse)}) | from_entries' "$tmp/base.json" "$tmp/roundmap.json" > "$tmp/hist.json"
-    if [ "$(jq 'keys | length' "$tmp/hist.json")" -gt 0 ]; then
-      cp "$tmp/hist.json" ~/.cache/espn-history.json.tmp && mv ~/.cache/espn-history.json.tmp ~/.cache/espn-history.json
-      [ "$FRESH" -gt 0 ] && cmark ~/.cache/espn-history.json 2592000
-    elif cvalid ~/.cache/espn-history.json && ! cstale ~/.cache/espn-history.json 2592000 && [ -s ~/.cache/espn-history.json ]; then
-      cat ~/.cache/espn-history.json
-      rm -rf "$tmp"
-      exit 0
-    else
-      rm -rf "$tmp"
-      exit 1
-    fi
-    cat "$tmp/hist.json"
-    rm -rf "$tmp"
-  """)every 24h json timeout 300s status
+source nextup=cmd("python3 ~/.config/omalauncher/widgets/football_import.py nextup --want-lg "+sh(favLg))every 12h json timeout 180s status
+source histfull=cmd("python3 ~/.config/omalauncher/widgets/football_import.py histfull --want-lg "+sh(favLg))every 24h json timeout 180s status
 source slow=clock every 1h
 source spr=file("~/.cache/espn-logos/sprite.json")json
 source colors=file("~/.cache/espn-logos/colors.json")json
+source healthDb=file("~/.cache/football-health.json")json
 state lang=startsWith(lower(lang()),"fr")?"fr":"en"persist
-let S=lang=="fr"?{tabMine:"Mes matchs",tabRiv:"Rivaux",tabTop5:"Top 5",tabEurope:"Europe",loading:"chargement…",close:"fermer",settings:"réglages",hide:"masquer",refreshing:"actualisation… ",failP:"✗ échec · ",fail:"Scores peut-être en retard",postponed:"reporté",cancelled:"annulé",suspended:"suspendu",degraded:"données dégradées",health:"État des sources",sourceErr:"Source indisponible",about:"À propos",dataBy:"données ESPN — non affilié",clearCaches:"effacer les caches",clearAsk:"supprimer les caches ESPN ?",yes:"oui",no:"non",lead:"Rappel T−",matchday:"Jour de match",compact:"Compact",todayOnly:"Aujourd'hui",showOdds:"Cotes",showForm:"Forme",copyMatch:"Copier le match",copyTeams:"Copier les équipes",detail:"Fiche",recent:"derniers résultats",rivalsT:"Rivaux explicites",rivalsHint:"Codes séparés par des virgules (PSG, OM…)",alertsByClub:"Alertes par club",teamColors:"Couleurs par équipe",leadersT:"leaders",injuriesT:"blessures / suspendus",archiveT:"Archive",exportT:"Exporter l'archive",travel:"Copier le travel pack",travelP:"heure locale · prépare ton déplacement",lowData:"Mode basse data",offline:"Hors ligne",banter:"Chambrage",importT:"Importer la config",importHint:"colle le JSON de mes équipes",importOk:"config importée",localTime:"heure locale",preview:"Avant-match",overview:"Aperçu",oddsTab:"Cotes",statsTab:"Stats",h2hTab:"H2H",squadTab:"Onze",newsTab:"Actus",travelTab:"Voyage",keysT:"Clés du match",contextT:"Contexte",last5T:"5 derniers",next5T:"5 prochains",recordT:"Bilan",goalsT:"Buts",cleanT:"Clean sheets",bttsT:"BTTS",overT:"+2,5",ppgT:"PPG",projT:"Projection",restT:"Repos",importanceT:"Enjeu",formHomeT:"Forme dom.",formAwayT:"Forme ext.",formHomeShort:"Dom.",formAwayShort:"Ext.",venue:"Stade",referee:"Arbitre",alerts:"Alertes",noDataT:"pas encore de données",previewHint:"cotes indicatives · aucune mise",copyPreviewT:"Copier",rankT:"Rang",totalT:"Total buts",handicapT:"Handicap",compareT:"Comparaison",pts5T:"Pts (5)",momentumT:"Momentum",avgRankT:"Rang moyen",trendsT:"Tendances",attackT:"Attaque",defenseT:"Défense",verdictT:"Verdict",dynamicT:"Dynamique",formT:"Forme",calendarT:"Calendrier",insightsT:"À retenir",lineupsWait:"Compos non publiées — attends ~1 h avant le coup d'envoi",newsNone:"Aucune actu liée à ce match",trust:"Données ESPN · sans compte · rien n'est envoyé",searchHint:"essaie un autre nom ou un sigle",retry:"réessayer",pauseAlerts:"Pause alertes 24 h",hc:"Haut contraste",dayToday:"aujourd'hui",dayTomorrow:"demain",prev:"préc.",nextBtn:"suiv.",redCard:"Carton rouge",half:"Mi-temps",full:"Terminé",filter:"filtre",clearFilter:"effacer le filtre",h2hAll:"5 dernières rencontres",next:"prochain",affichage:"Affichage",rappels:"Rappels",partage:"Partage",donnees:"Données",apropos:"À propos",updated:"À jour",general:"Général",statsT:"stats",timeline:"temps forts",lineupsT:"compositions",newsT:"actus",cb:"Daltonien",prewarm:"Préchargement",quiet:"Heures calmes",digest:"Résumé quotidien",weekly:"Résumé hebdo",resetRem:"réarmer les rappels",dailyTitle:"⚽ Aujourd'hui",weekTitle:"⚽ Cette semaine",more:"plus d'options",less:"moins d'options",spoiler:"Anti-spoiler",agg:"cumul ",refresh:"actualiser",diag:"copier le diagnostic",diagDone:"diagnostic copié",tapRefresh:"actualiser les données",noMatchTeam:"aucun match pour cette équipe",upLive:"· en direct / à venir ·",upcoming:"· à venir ·",liveWord:"en direct",liveNowB:"en direct maintenant",startingNow:"ça commence maintenant !",kickoffIn:"coup d'envoi dans ",inPrep:"dans ",kickStart:"Ça commence ",finals:"Finales",stgPO:"Barrages",stg16:"8es",stgQF:"Quarts",stgSF:"Demies",stgF:"Finale",team:"équipe",playedHdr:"J",wHdr:"V",dHdr:"N",lHdr:"D",bfHdr:"BP:BC",gdHdr:"+/-",pts:"Pts",rivSuffix:" · concurrents",tapAll:"toucher pour tout voir",seasonOver:"saison terminée",noUpcoming:"aucun match à venir",noResults:"aucun résultat",noRecent:"aucun résultat récent",chooseTeams:"Choisir mes équipes (1-5)",welcome:"Bienvenue — choisis tes équipes",myTeamsT:"Mes équipes",range:"1 minimum, 5 maximum",searchClub:"Rechercher un club ou une sélection…",maxFiveHint:"Maximum 5 — retire une équipe pour en changer",loadingTeams:"chargement des équipes…",noTeams:"aucune équipe trouvée",cancel:"Annuler",validate:"Valider",pickOne:"Choisis au moins 1 équipe",maxBtn:"Maximum 5 équipes",notifT:"Mes équipes",notifX:"Sélectionne entre 1 et 5 équipes",displaySize:"Taille",myTeams:"mes équipes",nonePick:"aucune — choisis tes équipes",editTeams:"modifier mes équipes",rivMatches:"Concurrents · matchs",fixturesLoading:"affiches à venir en chargement…",upcomingHdr:"À venir",noMatchDay:"aucun match cette journée",standingsLoading:"classements en chargement…",noStandings:"aucun classement",stOn:"classements : oui",stOff:"classements : non",top5Matches:"Top 5 · matchs",euroMatches:"Europe · matchs",bracket:"Arbre du tournoi",showTree:"afficher l'arbre",hideTree:"masquer l'arbre",bracketLoading:"arbre en chargement…",leaguePhase:"phase de ligue en cours — l'arbre apparaîtra à la fin",noMatchAny:"aucun match"}:{tabMine:"My matches",tabRiv:"Rivals",tabTop5:"Top 5",tabEurope:"Europe",loading:"loading…",close:"close",settings:"settings",hide:"hide",refreshing:"refreshing… ",failP:"✗ failed · ",fail:"Scores may be late",postponed:"postponed",cancelled:"cancelled",suspended:"suspended",degraded:"degraded data",health:"source health",sourceErr:"Source unavailable",about:"about / data",dataBy:"ESPN data — not affiliated",clearCaches:"clear caches",clearAsk:"delete the ESPN caches?",yes:"yes",no:"no",lead:"remind before",matchday:"matchday mode",compact:"Compact",todayOnly:"today only",showOdds:"show odds",showForm:"show form",copyMatch:"copy match",copyTeams:"copy teams",detail:"Match centre",recent:"recent results",rivalsT:"Explicit rivals",rivalsHint:"Comma-separated codes (PSG, OM…)",alertsByClub:"Alerts per club",teamColors:"Team colours",leadersT:"leaders",injuriesT:"injuries / suspensions",archiveT:"Archive",exportT:"Export archive",travel:"Copy travel pack",travelP:"local time · plan your trip",lowData:"Low data mode",offline:"Offline",banter:"Banter",importT:"Import config",importHint:"paste my teams JSON",importOk:"config imported",localTime:"local time",preview:"Match preview",overview:"Overview",oddsTab:"Odds",statsTab:"Stats",h2hTab:"H2H",squadTab:"XI",newsTab:"News",travelTab:"Travel",keysT:"Keys to the match",contextT:"Context",last5T:"Last 5",next5T:"Next 5",recordT:"Record",goalsT:"Goals",cleanT:"Clean sheets",bttsT:"BTTS",overT:"+2.5",ppgT:"PPG",projT:"Projection",restT:"Rest",importanceT:"Stakes",formHomeT:"Home form",formAwayT:"Away form",formHomeShort:"Home",formAwayShort:"Away",venue:"Venue",referee:"Referee",alerts:"Alerts",noDataT:"no data yet",previewHint:"indicative odds · no bet",copyPreviewT:"Copy",rankT:"Rank",totalT:"Total goals",handicapT:"Handicap",compareT:"Comparison",pts5T:"Pts (5)",momentumT:"Momentum",avgRankT:"Rang moyen",trust:"ESPN data · no account · nothing sent",searchHint:"try another name or abbreviation",retry:"retry",pauseAlerts:"Pause alerts 24h",hc:"High contrast",dayToday:"today",dayTomorrow:"tomorrow",prev:"prev",nextBtn:"next",redCard:"Red card",half:"Half-time",full:"Full time",filter:"filter",clearFilter:"clear filter",h2hAll:"last 5 meetings",next:"next",affichage:"Display",rappels:"Reminders",partage:"Share",donnees:"Data",apropos:"About",updated:"Up to date",general:"General",statsT:"stats",timeline:"highlights",lineupsT:"line-ups",newsT:"news",cb:"colour-blind mode",prewarm:"prewarm at 06:00",quiet:"quiet hours 22–07",digest:"daily digest 08:00",weekly:"weekly digest (Mon)",resetRem:"re-arm reminders",dailyTitle:"⚽ Today",weekTitle:"⚽ This week",more:"more options",less:"fewer options",spoiler:"Spoiler-free",agg:"agg ",refresh:"refresh",diag:"copy diagnostics",diagDone:"diagnostics copied",tapRefresh:"tap to refresh",noMatchTeam:"no match for this team",upLive:"· live / upcoming ·",upcoming:"· upcoming ·",liveWord:"live",liveNowB:"live now",startingNow:"starting now!",kickoffIn:"kick-off in ",inPrep:"in ",kickStart:"Starts at ",finals:"Finals",stgPO:"PO",stg16:"R16",stgQF:"QF",stgSF:"SF",stgF:"Final",team:"team",playedHdr:"MP",wHdr:"W",dHdr:"D",lHdr:"L",bfHdr:"GF:GA",gdHdr:"GD",pts:"Pts",rivSuffix:" · rivals",tapAll:"tap to see all",seasonOver:"season over",noUpcoming:"no upcoming match",noResults:"no result",noRecent:"no recent result",chooseTeams:"Choose my teams (1-5)",welcome:"Welcome — pick your teams",myTeamsT:"My teams",range:"1 min, 5 max",searchClub:"Search a club or national side…",maxFiveHint:"Max 5 — remove a team to change",loadingTeams:"loading teams…",noTeams:"no team found",cancel:"Cancel",validate:"Done",pickOne:"Pick at least 1 team",maxBtn:"Max 5 teams",notifT:"My teams",notifX:"Select 1 to 5 teams",displaySize:"display size",myTeams:"my teams",nonePick:"none — pick your teams",editTeams:"edit my teams",rivMatches:"Rivals · matches",fixturesLoading:"upcoming fixtures loading…",upcomingHdr:"Upcoming",noMatchDay:"no match this matchday",standingsLoading:"standings loading…",noStandings:"no standings",stOn:"standings: yes",stOff:"standings: no",top5Matches:"Top 5 · matches",euroMatches:"Europe · matches",bracket:"Tournament bracket",showTree:"show bracket",hideTree:"hide bracket",bracketLoading:"bracket loading…",leaguePhase:"league phase underway — the bracket appears at the end",noMatchAny:"no match"}
+let S=lang=="fr"?{tabMine:"Mes matchs",tabRiv:"Rivaux",tabTop5:"Top 5",tabEurope:"Europe",loading:"chargement…",close:"fermer",settings:"réglages",hide:"masquer",refreshing:"actualisation… ",failP:"✗ échec · ",fail:"Scores peut-être en retard",postponed:"reporté",cancelled:"annulé",suspended:"suspendu",degraded:"données dégradées",health:"État des sources",sourceErr:"Source indisponible",about:"À propos",dataBy:"données ESPN — non affilié",clearCaches:"effacer les caches",clearAsk:"supprimer les caches ESPN ?",yes:"oui",no:"non",lead:"Rappel T−",matchday:"Jour de match",compact:"Compact",todayOnly:"Aujourd'hui",showOdds:"Cotes",showForm:"Forme",copyMatch:"Copier le match",copyTeams:"Copier les équipes",detail:"Fiche",recent:"derniers résultats",rivalsT:"Rivaux explicites",rivalsHint:"Codes séparés par des virgules (PSG, OM…)",alertsByClub:"Alertes par club",teamColors:"Couleurs par équipe",leadersT:"leaders",injuriesT:"blessures / suspendus",archiveT:"Archive",exportT:"Exporter l'archive",travel:"Copier le travel pack",travelP:"heure locale · prépare ton déplacement",lowData:"Mode basse data",offline:"Hors ligne",banter:"Chambrage",importT:"Importer la config",importHint:"colle le JSON de mes équipes",importOk:"config importée",localTime:"heure locale",preview:"Avant-match",overview:"Aperçu",oddsTab:"Cotes",statsTab:"Stats",h2hTab:"H2H",squadTab:"Onze",newsTab:"Actus",travelTab:"Voyage",keysT:"Clés du match",contextT:"Contexte",last5T:"5 derniers",next5T:"5 prochains",recordT:"Bilan",goalsT:"Buts",cleanT:"Clean sheets",bttsT:"BTTS",overT:"+2,5",ppgT:"PPG",projT:"Projection",restT:"Repos",importanceT:"Enjeu",formHomeT:"Forme dom.",formAwayT:"Forme ext.",formHomeShort:"Dom.",formAwayShort:"Ext.",venue:"Stade",referee:"Arbitre",alerts:"Alertes",noDataT:"pas encore de données",previewHint:"cotes indicatives · aucune mise",copyPreviewT:"Copier",rankT:"Rang",totalT:"Total buts",handicapT:"Handicap",compareT:"Comparaison",pts5T:"Pts (5)",momentumT:"Momentum",avgRankT:"Rang moyen",trendsT:"Tendances",attackT:"Attaque",defenseT:"Défense",verdictT:"Verdict",dynamicT:"Dynamique",formT:"Forme",calendarT:"Calendrier",insightsT:"À retenir",lineupsWait:"Compos non publiées — attends ~1 h avant le coup d'envoi",newsNone:"Aucune actu liée à ce match",trust:"Données ESPN · sans compte · rien n'est envoyé",searchHint:"essaie un autre nom ou un sigle",retry:"réessayer",pauseAlerts:"Pause alertes 24 h",hc:"Haut contraste",dayToday:"aujourd'hui",dayTomorrow:"demain",prev:"préc.",nextBtn:"suiv.",redCard:"Carton rouge",half:"Mi-temps",full:"Terminé",filter:"filtre",clearFilter:"effacer le filtre",h2hAll:"5 dernières rencontres",next:"prochain",affichage:"Affichage",rappels:"Rappels",partage:"Partage",donnees:"Données",apropos:"À propos",updated:"À jour",general:"Général",statsT:"stats",timeline:"temps forts",lineupsT:"compositions",newsT:"actus",cb:"Daltonien",prewarm:"Préchargement",quiet:"Heures calmes",digest:"Résumé quotidien",weekly:"Résumé hebdo",resetRem:"réarmer les rappels",dailyTitle:"⚽ Aujourd'hui",weekTitle:"⚽ Cette semaine",more:"plus d'options",less:"moins d'options",spoiler:"Anti-spoiler",agg:"cumul ",refresh:"actualiser",diag:"copier le diagnostic",diagDone:"diagnostic copié",tapRefresh:"actualiser les données",noMatchTeam:"aucun match pour cette équipe",upLive:"· en direct / à venir ·",upcoming:"· à venir ·",liveWord:"en direct",liveNowB:"en direct maintenant",startingNow:"ça commence maintenant !",kickoffIn:"coup d'envoi dans ",inPrep:"dans ",kickStart:"Ça commence ",finals:"Finales",stgPO:"Barrages",stg16:"8es",stgQF:"Quarts",stgSF:"Demies",stgF:"Finale",team:"équipe",playedHdr:"J",wHdr:"V",dHdr:"N",lHdr:"D",bfHdr:"BP:BC",gdHdr:"+/-",pts:"Pts",rivSuffix:" · concurrents",tapAll:"toucher pour tout voir",seasonOver:"saison terminée",noUpcoming:"aucun match à venir",noResults:"aucun résultat",noRecent:"aucun résultat récent",chooseTeams:"Choisir mes équipes (1-5)",welcome:"Bienvenue — choisis tes équipes",myTeamsT:"Mes équipes",range:"1 minimum, 5 maximum",searchClub:"Rechercher un club ou une sélection…",maxFiveHint:"Maximum 5 — retire une équipe pour en changer",loadingTeams:"chargement des équipes…",noTeams:"aucune équipe trouvée",cancel:"Annuler",validate:"Valider",pickOne:"Choisis au moins 1 équipe",maxBtn:"Maximum 5 équipes",notifT:"Mes équipes",notifX:"Sélectionne entre 1 et 5 équipes",displaySize:"Taille",myTeams:"mes équipes",nonePick:"aucune — choisis tes équipes",editTeams:"modifier mes équipes",rivMatches:"Concurrents · matchs",fixturesLoading:"affiches à venir en chargement…",upcomingHdr:"À venir",noMatchDay:"aucun match cette journée",standingsT:"Classements",standingsSub:"ESPN · toutes les 6 h",standingsLoading:"classements en chargement…",noStandings:"aucun classement",stOn:"masquer",stOff:"afficher",top5Matches:"Top 5 · matchs",euroMatches:"Europe · matchs",bracket:"Arbre du tournoi",showTree:"afficher l'arbre",hideTree:"masquer l'arbre",bracketLoading:"arbre en chargement…",leaguePhase:"phase de ligue en cours — l'arbre apparaîtra à la fin",noMatchAny:"aucun match"}:{tabMine:"My matches",tabRiv:"Rivals",tabTop5:"Top 5",tabEurope:"Europe",loading:"loading…",close:"close",settings:"settings",hide:"hide",refreshing:"refreshing… ",failP:"✗ failed · ",fail:"Scores may be late",postponed:"postponed",cancelled:"cancelled",suspended:"suspended",degraded:"degraded data",health:"source health",sourceErr:"Source unavailable",about:"about / data",dataBy:"ESPN data — not affiliated",clearCaches:"clear caches",clearAsk:"delete the ESPN caches?",yes:"yes",no:"no",lead:"remind before",matchday:"matchday mode",compact:"Compact",todayOnly:"today only",showOdds:"show odds",showForm:"show form",copyMatch:"copy match",copyTeams:"copy teams",detail:"Match centre",recent:"recent results",rivalsT:"Explicit rivals",rivalsHint:"Comma-separated codes (PSG, OM…)",alertsByClub:"Alerts per club",teamColors:"Team colours",leadersT:"leaders",injuriesT:"injuries / suspensions",archiveT:"Archive",exportT:"Export archive",travel:"Copy travel pack",travelP:"local time · plan your trip",lowData:"Low data mode",offline:"Offline",banter:"Banter",importT:"Import config",importHint:"paste my teams JSON",importOk:"config imported",localTime:"local time",preview:"Match preview",overview:"Overview",oddsTab:"Odds",statsTab:"Stats",h2hTab:"H2H",squadTab:"XI",newsTab:"News",travelTab:"Travel",keysT:"Keys to the match",contextT:"Context",last5T:"Last 5",next5T:"Next 5",recordT:"Record",goalsT:"Goals",cleanT:"Clean sheets",bttsT:"BTTS",overT:"+2.5",ppgT:"PPG",projT:"Projection",restT:"Rest",importanceT:"Stakes",formHomeT:"Home form",formAwayT:"Away form",formHomeShort:"Home",formAwayShort:"Away",venue:"Venue",referee:"Referee",alerts:"Alerts",noDataT:"no data yet",previewHint:"indicative odds · no bet",copyPreviewT:"Copy",rankT:"Rank",totalT:"Total goals",handicapT:"Handicap",compareT:"Comparison",pts5T:"Pts (5)",momentumT:"Momentum",avgRankT:"Rang moyen",trust:"ESPN data · no account · nothing sent",searchHint:"try another name or abbreviation",retry:"retry",pauseAlerts:"Pause alerts 24h",hc:"High contrast",dayToday:"today",dayTomorrow:"tomorrow",prev:"prev",nextBtn:"next",redCard:"Red card",half:"Half-time",full:"Full time",filter:"filter",clearFilter:"clear filter",h2hAll:"last 5 meetings",next:"next",affichage:"Display",rappels:"Reminders",partage:"Share",donnees:"Data",apropos:"About",updated:"Up to date",general:"General",statsT:"stats",timeline:"highlights",lineupsT:"line-ups",newsT:"news",cb:"colour-blind mode",prewarm:"prewarm at 06:00",quiet:"quiet hours 22–07",digest:"daily digest 08:00",weekly:"weekly digest (Mon)",resetRem:"re-arm reminders",dailyTitle:"⚽ Today",weekTitle:"⚽ This week",more:"more options",less:"fewer options",spoiler:"Spoiler-free",agg:"agg ",refresh:"refresh",diag:"copy diagnostics",diagDone:"diagnostics copied",tapRefresh:"tap to refresh",noMatchTeam:"no match for this team",upLive:"· live / upcoming ·",upcoming:"· upcoming ·",liveWord:"live",liveNowB:"live now",startingNow:"starting now!",kickoffIn:"kick-off in ",inPrep:"in ",kickStart:"Starts at ",finals:"Finals",stgPO:"PO",stg16:"R16",stgQF:"QF",stgSF:"SF",stgF:"Final",team:"team",playedHdr:"MP",wHdr:"W",dHdr:"D",lHdr:"L",bfHdr:"GF:GA",gdHdr:"GD",pts:"Pts",rivSuffix:" · rivals",tapAll:"tap to see all",seasonOver:"season over",noUpcoming:"no upcoming match",noResults:"no result",noRecent:"no recent result",chooseTeams:"Choose my teams (1-5)",welcome:"Welcome — pick your teams",myTeamsT:"My teams",range:"1 min, 5 max",searchClub:"Search a club or national side…",maxFiveHint:"Max 5 — remove a team to change",loadingTeams:"loading teams…",noTeams:"no team found",cancel:"Cancel",validate:"Done",pickOne:"Pick at least 1 team",maxBtn:"Max 5 teams",notifT:"My teams",notifX:"Select 1 to 5 teams",displaySize:"display size",myTeams:"my teams",nonePick:"none — pick your teams",editTeams:"edit my teams",rivMatches:"Rivals · matches",fixturesLoading:"upcoming fixtures loading…",upcomingHdr:"Upcoming",noMatchDay:"no match this matchday",standingsT:"Standings",standingsSub:"ESPN · updated every 6 h",standingsLoading:"standings loading…",noStandings:"no standings",stOn:"hide",stOff:"show",top5Matches:"Top 5 · matches",euroMatches:"Europe · matches",bracket:"Tournament bracket",showTree:"show bracket",hideTree:"hide bracket",bracketLoading:"bracket loading…",leaguePhase:"league phase underway — the bracket appears at the end",noMatchAny:"no match"}
+let T=lang=="fr"?{matchs:"Matchs",classements:"Classements",labo:"Labo",reglages:"Réglages",myMatches:"mes matchs",today:"auj.",all:"Toutes",next:"À venir",recent:"Résultats récents",open:"ouvrir",teams:"Équipes",matches:"Matchs",display:"Affichage",alerts:"Alertes",data:"Données",about:"À propos",editTeams:"modifier mes équipes",rivals:"Rivaux explicites",rivalsHint:"Codes séparés par des virgules (PSG, OM…)",muteTeams:"Clubs muets",muteHint:"Codes à masquer (PSG, OM…)",alertsClub:"Alertes par club",compact:"Compact",matchday:"Jour de match",todayOnly:"Aujourd'hui seulement",odds:"Cotes",form:"Forme",lead:"Rappel T−",spoiler:"Anti-spoiler",lowData:"Basse data",hc:"Haut contraste",cb:"Daltonien",teamColors:"Couleurs par équipe",size:"Taille de l'interface",pause:"Pause alertes 24 h",quiet:"Heures calmes (22–07)",digest:"Résumé quotidien (08:00)",weekly:"Résumé hebdo (lundi)",prewarm:"Préchargement (06:00)",resetRem:"Réarmer les rappels",importCfg:"Importer la configuration",importHint:"colle le JSON exporté de tes équipes",importBtn:"Importer",importBad:"JSON invalide ou vide",importOk:"configuration importée",exportCfg:"Copier la configuration",exportArchive:"Copier l'archive CSV",clear:"Effacer les caches",clearAsk:"Supprimer les caches ESPN ?",yes:"oui",no:"non",diag:"Copier le diagnostic",diagDone:"Diagnostic copié",trust:"Données ESPN · rien n'est envoyé",version:"Version",source:"Source",health:"État des sources",noMatch:"Aucun match à venir",reduced:"Réduire",live:"en direct",update:"Actualiser",detail:"ouvrir la fiche",dayFilter:"Filtrer par jour"}:{matchs:"Matches",classements:"Standings",labo:"Lab",reglages:"Settings",myMatches:"my matches",today:"today",all:"All",next:"Upcoming",recent:"Recent results",open:"open",teams:"Teams",matches:"Matches",display:"Display",alerts:"Alerts",data:"Data",about:"About",editTeams:"edit my teams",rivals:"Explicit rivals",rivalsHint:"Comma-separated codes (PSG, OM…)",muteTeams:"Muted clubs",muteHint:"Codes to hide (PSG, OM…)",alertsClub:"Alerts per club",compact:"Compact",matchday:"Matchday mode",todayOnly:"Today only",odds:"Odds",form:"Form",lead:"Remind before",spoiler:"Spoiler-free",lowData:"Low data",hc:"High contrast",cb:"Colour-blind mode",teamColors:"Team colours",size:"Interface size",pause:"Pause alerts 24h",quiet:"Quiet hours (22–07)",digest:"Daily digest (08:00)",weekly:"Weekly digest (Monday)",prewarm:"Prewarm (06:00)",resetRem:"Re-arm reminders",importCfg:"Import configuration",importHint:"paste the exported JSON of your teams",importBtn:"Import",importBad:"Invalid or empty JSON",importOk:"configuration imported",exportCfg:"Copy configuration",exportArchive:"Copy CSV archive",clear:"Clear caches",clearAsk:"Delete ESPN caches?",yes:"yes",no:"no",diag:"Copy diagnostics",diagDone:"Diagnostics copied",trust:"ESPN data · nothing sent",version:"Version",source:"Source",health:"Source health",noMatch:"No upcoming match",reduced:"Hide",live:"live",update:"Refresh",detail:"open match centre",dayFilter:"Filter by day"}
 let JP=lang=="fr"?"J":"MD"
 let agoP=lang=="fr"?"il y a ":""
 let agoS=lang=="fr"?"":" ago"
@@ -1549,6 +65,7 @@ state teamColors=true persist
 state lowData=false persist
 state importRaw=""
 state importOk=false
+state importTried=false
 state leadH=12 persist
 state quietOn=false persist
 state digestOn=false persist
@@ -1579,7 +96,11 @@ state view="MINE"persist
 state topLg="ALL"persist
 state euroLg="uefa.europa"persist
 state selJ=-1
-state showTables=false persist
+state showTables=true persist
+state mainTab="matchs" persist
+state pastOpen=false
+state settingsTab="teams" persist
+state tablePick="" persist
 state showAllFixtures=false
 state bracketOpen=false
 state labOpen=false
@@ -1592,9 +113,13 @@ state openChapters=["overview"]
 let healthList=[{n:"games",s:games},{n:"seasonAll",s:seasonAll},{n:"scheds",s:scheds},{n:"standings",s:standings},{n:"teamsDb",s:teamsDb},{n:"extra",s:extra},{n:"liveM",s:liveM},{n:"knock",s:knock},{n:"nextup",s:nextup},{n:"histfull",s:histfull},{n:"bannerLogos",s:bannerLogos},{n:"prefetch",s:prefetch},{n:"faSync",s:faSync}]
 let healthLabel=lang=="fr"?{games:"matchs",seasonAll:"saison",scheds:"journées",standings:"classements",teamsDb:"équipes",extra:"calendrier",liveM:"direct",knock:"arbre",nextup:"à venir",histfull:"historique",bannerLogos:"écussons",prefetch:"cotes",faSync:"analyse xG"}:{games:"games",seasonAll:"season",scheds:"matchdays",standings:"tables",teamsDb:"teams",extra:"fixtures",liveM:"live",knock:"bracket",nextup:"upcoming",histfull:"history",bannerLogos:"crests",prefetch:"odds",faSync:"xG analysis"}
 let healthBad=healthList.filter(h=>h.s!=null&&!(h.s.ok??true))
+let healthMap=healthDb??{}
+let healthRows=keys(healthMap).sortBy(k=>k).map(k=>({n:k,r:healthMap[k]??{},age:max(now-((healthMap[k]??{}).at??0),0)}))
+let healthIssues=healthRows.filter(x=>!(x.r.ok??true)||(x.r.fallback??false)||(x.r.stale??false))
 let healthTxt=join(healthBad.map(h=>get(healthLabel,h.n,h.n)+" "+(h.s.code??"?"))," · ")
-let healthShort="⚠ "+count(healthBad)+" · "+S.degraded
-let healthLine=join(healthList.map(h=>get(healthLabel,h.n,h.n)+" "+(h.s==null?"…":(h.s.ok??false)?"✓":("✗"+(h.s.code??""))))," · ")
+let healthNames=unique(flatten([healthBad.map(h=>get(healthLabel,h.n,h.n)),healthIssues.map(x=>get(healthLabel,x.n,x.n))]))
+let healthShort="⚠ "+count(healthNames)+" · "+S.degraded
+let healthLine=join(healthRows.map(x=>get(healthLabel,x.n,x.n)+" "+((x.r.ok??false)?"✓":"✗")+(x.r.fallback??false?" ↺":"")+(x.r.stale??false?" ⏳":""))," · ")
 let gamesErr=games!=null&&!(games.ok??true)
 let seasonAllErr=seasonAll!=null&&!(seasonAll.ok??true)
 let extraErr=extra!=null&&!(extra.ok??true)
@@ -1637,6 +162,7 @@ at spinUntil{lastDur=elapsed;lastOk=spinning?false:lastOk;spinning=false;spinUnt
 on showTeams{draft=value?myTeams:draft;query=value?"":query}
 when uiSchema<2{uiSchema=2;showTables=false;todayOnly=false;daySel=""}
 when uiSchema<3{uiSchema=3;showTables=false;todayOnly=false;daySel=""}
+when uiSchema<4{uiSchema=4;showTables=true}
 when team!="ALL"&&count(myTeams)>0&&(myTeams.find(t=>t.abbr==team)??null)==null{team="ALL"}
 on teamsDb first{
 let db=teamsDb.out??[]
@@ -1728,10 +254,11 @@ let rounds=scheds.out.rounds??{}
 let anchors=scheds.out.anchors??{}
 let eurBase=all.filter(g=>g.league=='uefa.europa').sortBy(g=>g.at)
 let eurIds=eurBase.map(g=>g.id)
-let tables=standings.out??[]
+let tables=count(standings.out??[])>0?(standings.out??[]):(standingsCache??[])
 let live=all.filter(g=>g.state=='in')
 let allMine=all.filter(g=>count(myTeams)>0&&(count(g.tids??[])>0?((g.tids??[]).any(s=>myTeams.any(t=>(t.tid??"")!=""&&t.tid==s&&t.kind==(g.league=="uefa.nations"||g.league=="fifa.worldq.uefa"||g.league=="fifa.friendly"?"n":"c")))||(g.squads??[]).any(s=>myTeams.any(t=>(t.tid??"")==""&&t.abbr==s&&t.kind==(g.league=="uefa.nations"||g.league=="fifa.worldq.uefa"||g.league=="fifa.friendly"?"n":"c")))):((g.squads??[]).any(s=>myTeams.any(t=>t.abbr==s&&t.kind==(g.league=="uefa.nations"||g.league=="fifa.worldq.uefa"||g.league=="fifa.friendly"?"n":"c"))))))
-let cal=range(7).map(i=>({k:fmtTime(slow+i*86400,"yyyy-MM-dd"),d:fmtTime(slow+i*86400,"EEE",null,lang),n:count(allMine.filter(g=>fmtTime(g.at,"yyyy-MM-dd")==fmtTime(slow+i*86400,"yyyy-MM-dd")))}))
+let dayBase=now-(int(fmtTime(now,"HH"))*3600+int(fmtTime(now,"mm"))*60)
+let cal=range(7).map(i=>({k:fmtTime(dayBase+i*86400,"yyyy-MM-dd"),d:fmtTime(dayBase+i*86400,"EEE",null,lang),num:fmtTime(dayBase+i*86400,"d"),mon:fmtTime(dayBase+i*86400,"MMM",null,lang),n:count(allMine.filter(g=>fmtTime(g.at,"yyyy-MM-dd")==fmtTime(dayBase+i*86400,"yyyy-MM-dd")))}))
 let prefetchMatches=flatten(myTeams.map(t=>[first(allMine.filter(g=>g.state=="pre"&&g.at>now&&(g.squads??[]).any(s=>s==t.abbr)).sortBy(g=>g.at))])).filter(g=>g!=null)
 let prefetchArg=join(prefetchMatches.map(g=>g.league+"|"+g.id+"|"+(g.at??0)+"|"+(g.home.abbr??""))," ")
 let baseRaw=team=="ALL"?allMine:allMine.filter(g=>((count(g.tids??[])>0&&selTeam!=null&&(selTeam.tid??"")!=""?(g.tids??[]).any(s=>s==selTeam.tid):(g.squads??[]).any(s=>s==team))&&(selTeam==null||(g.league=="uefa.nations"||g.league=="fifa.worldq.uefa"||g.league=="fifa.friendly"?"n":"c")==(selTeam.kind??"c"))))
@@ -1744,10 +271,11 @@ let nextF=baseF.filter(g=>g.state=='pre')
 let pastA=baseF.filter(g=>g.state=='post')
 let upShow=flatten([liveF,nextF])
 let heroMatch=first(upShow.sortBy(g=>g.at))
+let heroId=heroMatch==null?"":(heroMatch.id??"")
 let heroWindow=heroMatch==null?[]:upShow.filter(g=>abs((g.at??0)-(heroMatch.at??0))<=43200).sortBy(g=>g.at)
 let matchday=count(liveF)>0||(heroMatch!=null&&heroMatch.at-now>=-10800&&heroMatch.at-now<=7200)
 
-let upTile=compactMode||(matchdayMode&&matchday)?upShow.sortBy(g=>g.at).take(5):upShow.sortBy(g=>g.at).take(6)
+let upTile=(compactMode||(matchdayMode&&matchday)?upShow.sortBy(g=>g.at).take(5):upShow.sortBy(g=>g.at).take(6)).filter(g=>(g.id??"")!=heroId)
 let notDone=allMine.filter(g=>g.state=="pre"&&g.at>now&&!nextDone.any(d=>d==g.id))
 let soon12=first(notDone.sortBy(g=>g.at))
 let kickSoon=first(allMine.filter(g=>g.state=="pre"&&g.at>now).sortBy(g=>g.at))
@@ -1773,90 +301,21 @@ let liveAt=liveM.out.at??0
 let liveAge=liveAt>0?max(now-liveAt,0):null
 let liveSuffix=liveAge==null?"":" · live "+agoP+fmtDuration(liveAge)+agoS
 let statusTxt=spinning?S.refreshing+elapsed+"s":lastOk==false?S.fail:lastAt>0?S.updated+" · "+agoP+fmtDuration(max(now-(lastAt??now),0))+agoS:S.tapRefresh
+let headStatus=spinning?S.refreshing+elapsed+"s":lastOk==false?S.fail:lastAt>0?(lang=="fr"?"À jour ":"Updated ")+fmtTime(lastAt,"HH:mm"):T.update
 let liveWarn=liveAge!=null&&liveAge>900?" · "+(lang=="fr"?"màj ":"updated ")+agoP+fmtDuration(liveAge)+agoS:""
 let total=count(baseF)
 let pastTake=(compactMode||(matchdayMode&&matchday))?[]:(count(pastA)<=5?pastA:pastA.sortBy(g=>-g.at).take(5).sortBy(g=>g.at))
 let wide=max(max(screenWidth??0,tileWidth??0),240)>=280
+let tableWide=max(screenWidth??0,tileWidth??0)>=430
 let fz=uiSize=="S"?12:uiSize=="L"?15:uiSize=="XL"?17:13
 let heroH=heroMatch==null||heroMatch.home==null?"":(myTeams.find(t=>t.abbr==heroMatch.home.abbr).short??(wide?(heroMatch.home.name??heroMatch.home.abbr):heroMatch.home.abbr))
 let heroA=heroMatch==null||heroMatch.away==null?"":(myTeams.find(t=>t.abbr==heroMatch.away.abbr).short??(wide?(heroMatch.away.name??heroMatch.away.abbr):heroMatch.away.abbr))
 let heroHLogo=heroMatch==null||heroMatch.home==null?"":heroMatch.home.logo??""
 let heroALogo=heroMatch==null||heroMatch.away==null?"":heroMatch.away.logo??""
-let heroOddsScript="""    LG="""+sh(heroMatch==null?"":(heroMatch.league??""))+""";
-    ID="""+sh(heroMatch==null?"":(heroMatch.id??""))+""";
-    AT="""+sh(heroMatch==null?"0":(heroMatch.at??0))+""";
-    ST="""+sh(heroMatch==null?"":(heroMatch.state??""))+""";
-    HID="""+sh(heroMatch==null?"":(heroMatch.home==null?"":(heroMatch.home.tid??"")))+""";
-    HABBR="""+sh(heroMatch==null?"":(heroMatch.home==null?"":(heroMatch.home.abbr??"")))+""";
-    if [ "$ST" != "pre" ] || [ -z "$LG" ] || [ -z "$ID" ]; then printf 'null'; exit 0; fi
-    RAW=${ID#*:}
-    C=~/.cache/espn-odds
-    mkdir -p "$C"
-    F="$C/$LG-$RAW.json"
-    NOW=$(date +%s)
-    TTL=21600
-    if [ "$AT" -gt 0 ] 2>/dev/null; then LEFT=$((AT-NOW)); if [ "$LEFT" -lt 43200 ] && [ "$LEFT" -gt -7200 ]; then TTL=3600; fi; fi
-    if [ -s "$F" ]; then
-      TS=$(jq -r '.ts // 0' "$F" 2>/dev/null)
-      CA=$(jq -r '.at // 0' "$F" 2>/dev/null)
-      if [ -n "$TS" ] && [ "$TS" != "null" ] && [ "$CA" != "0" ] && [ $((NOW-TS)) -lt "$TTL" ] && [ "$(jq -r '.hv // 0' "$F" 2>/dev/null)" = "1" ] && [ "$(jq -r '.sv // 0' "$F" 2>/dev/null)" = "3" ]; then cp "$F" "$C/current.tmp" && mv "$C/current.tmp" "$C/current.json"; cat "$F"; exit 0; fi
-    fi
-    OUT=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 0 -fsm 20 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$LG/summary?event=$RAW" 2>/dev/null | jq -c --arg lg "$LG" --arg id "$RAW" --argjson ts "$NOW" --arg hid "$HID" --arg habbr "$HABBR" 'def dec: ((tostring) | if startswith("+") then .[1:] else . end | (try tonumber catch null)) as $n | if $n == null or $n == 0 then null elif $n > 0 then 1 + ($n / 100) else 1 + (100 / (0 - $n)) end; def O: ([.odds[]? | select(. != null and .moneyline != null)][0]) as $o | if $o == null then null else {h: (($o.moneyline.home.close.odds // $o.moneyline.home.open.odds // $o.homeTeamOdds.moneyLine // null) | dec), d: (($o.moneyline.draw.close.odds // $o.moneyline.draw.open.odds // $o.drawOdds.moneyLine // null) | dec), a: (($o.moneyline.away.close.odds // $o.moneyline.away.open.odds // $o.awayTeamOdds.moneyLine // null) | dec), ho: (($o.moneyline.home.open.odds // null) | dec), do: (($o.moneyline.draw.open.odds // null) | dec), ao: (($o.moneyline.away.open.odds // null) | dec), tot: (($o.total.over.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tov: ($o.total.over.close.odds | dec), tun: (($o.total.under.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tuv: ($o.total.under.close.odds | dec), sph: (($o.pointSpread.home.close.line // "") | (try tonumber catch null)), sphv: ($o.pointSpread.home.close.odds | dec), spa: (($o.pointSpread.away.close.line // "") | (try tonumber catch null)), spav: ($o.pointSpread.away.close.odds | dec)} end; {id: ($lg + ":" + $id), ts: $ts, date: (.header.competitions[0].date? // null), at: ((.header.competitions[0].date? // "") | sub("Z$"; ":00Z") | (try fromdateiso8601 catch null)), odds: O, hv: 1, sv: 3, state: (.header.competitions[0].status.type.state // null), info: {venue: (.gameInfo.venue.fullName? // null), city: (.gameInfo.venue.address.city? // null), attendance: (.gameInfo.attendance? // null), referee: ((.gameInfo.referee.displayName? // .gameInfo.referee.name?) // null)}, stats: ([.boxscore.teams[]? | {team: (.team.abbreviation // ""), st: [.statistics[]? | {l: (.label // .name // ""), v: (.displayValue // (.value|tostring))}][0:12]}] // []), leaders: ([.leaders[]? | {t:(.team.abbreviation//""), n:(.name//.displayName//""), l:[(.leaders//[])[]? | {n:(.athlete.displayName//.fullName//""), v:(.displayValue//""), s:(.shortDisplayName//"")}][0:3]}][0:4]//[]), injuries: ([.injuries[]? | {t:(.team.abbreviation//""), n:(.athlete.displayName//""), s:(.status//""), d:(.details//"")}][0:6]//[]), events: ([.commentary[]? | select((.play.type.type // "") | test("goal|card|substitution|penalty")) | {m: (.time.displayValue // ""), x: (.text // "")}][0:8] // []), lineups: ([.rosters[]? | {t: (.team.abbreviation // ""), f: (.formation // ""), p: [(.roster // [])[]? | select(.starter == true) | {n: (.athlete.displayName // ""), j: (.jersey // "")}][0:11]}] // []), news: ([.news.articles[]? | {h: (.headline // ""), d: (.description // "")}][0:2] // []), h2h: (([.seasonseries[]? | select((.type? // "") == "head-to-head")][0]) as $s | if $s == null then null else (($s.events // []) | length) as $n | ([$s.events[]? | .competitors as $cs | select([$cs[] | select((((.team.id|tostring)==$hid) or ((.team.abbreviation? // "")==$habbr))) | .winner] | any)] | length) as $w | ([$s.events[]? | .competitors as $cs | select([$cs[] | select((((.team.id|tostring)!=$hid) and ((.team.abbreviation? // "")!=$habbr))) | .winner] | any)] | length) as $l | {n: $n, w: $w, d: ($n - $w - $l), l: $l, last: (((($s.events // []) | .[0]) as $e | if $e == null then null else {hs: ([$e.competitors[]? | select(.homeAway=="home") | .score][0] // null), as: ([$e.competitors[]? | select(.homeAway=="away") | .score][0] // null), won: ([$e.competitors[]? | select((((.team.id|tostring)==$hid) or ((.team.abbreviation? // "")==$habbr))) | .winner] | any)} end)), list: ([($s.events // [])[]? | {d: (.date[0:10] // ""), hs: (([.competitors[]? | select(.homeAway=="home") | .score][0]) // null), a: (([.competitors[]? | select(.homeAway=="away") | .score][0]) // null), w: ([.competitors[]? | select((((.team.id|tostring)==$hid) or ((.team.abbreviation? // "")==$habbr))) | .winner] | any)}] | .[0:5])} end)}')
-    if [ -n "$OUT" ] && [ "$OUT" != "null" ]; then
-      printf '%s\n' "$OUT" > "$F.tmp" && mv "$F.tmp" "$F"
-      printf '%s\n' "$OUT" > "$C/current.tmp" && mv "$C/current.tmp" "$C/current.json"
-      printf '%s\n' "$OUT"
-    elif [ -s "$F" ]; then
-      cp "$F" "$C/current.tmp" && mv "$C/current.tmp" "$C/current.json"
-      cat "$F"
-    else
-      printf 'null'
-    fi
-    find "$C" -type f -name '*.json' -mtime +7 -delete 2>/dev/null
-"""
-let bannerScript="""    HL="""+sh(heroMatch==null?"":(heroMatch.home==null?"":(heroMatch.home.logo??"")))+""";
-    AL="""+sh(heroMatch==null?"":(heroMatch.away==null?"":(heroMatch.away.logo??"")))+""";
-    [ -n "$HL$AL" ] || { printf 'ok'; exit 0; }
-    B=~/.cache/espn-logos/banner
-    mkdir -p "$B"
-    printf '%s\n' "$HL" "$AL" | sh ~/.config/omalauncher/widgets/nat-crests.sh >/dev/null 2>&1 || true
-    dims_ok() {
-      [ -s "$1" ] || return 1
-      W=$(od -An -N4 -j16 -tu1 "$1" 2>/dev/null | awk '{print $1*16777216+$2*65536+$3*256+$4}')
-      [ "${W:-0}" -ge 160 ] 2>/dev/null
-    }
-    for f in "$HL" "$AL"; do
-      [ -n "$f" ] || continue
-      if ! dims_ok "$B/$f"; then
-        p=$(echo "$f" | tr '-' '/')
-        t="$B/.$f.$$.tmp"
-        if curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 -fsm 20 "https://a.espncdn.com/combiner/i?img=/i/teamlogos/$p&w=160&h=160" -o "$t" 2>/dev/null && [ -s "$t" ]; then mv "$t" "$B/$f"; else rm -f "$t"; [ -s ~/.cache/espn-logos/soccer/$f ] && cp ~/.cache/espn-logos/soccer/$f "$B/$f"; fi
-      fi
-    done
-    find "$B" -type f -mtime +60 -delete 2>/dev/null
-    printf 'ok'
-"""
+let heroOddsScript="python3 ~/.config/omalauncher/widgets/football_import.py odds --league "+sh(heroMatch==null?"":(heroMatch.league??""))+" --id "+sh(heroMatch==null?"":(heroMatch.id??""))+" --at "+sh(heroMatch==null?"0":(heroMatch.at??0))+" --state "+sh(heroMatch==null?"":(heroMatch.state??""))+" --tid "+sh(heroMatch==null?"":(heroMatch.home==null?"":(heroMatch.home.tid??"")))+" --habbr "+sh(heroMatch==null?"":(heroMatch.home==null?"":(heroMatch.home.abbr??"")))
+let bannerScript="python3 ~/.config/omalauncher/widgets/football_import.py banner --logos "+sh((heroMatch==null?"":(heroMatch.home==null?"":(heroMatch.home.logo??"")))+" "+(heroMatch==null?"":(heroMatch.away==null?"":(heroMatch.away.logo??""))))
 source bannerLogos=cmd("bash -c ${sh(bannerScript)}")every 1h timeout 60s status
-let prefetchScript="""    NEXT="""+sh(prefetchArg)+""";
-    [ -n "$NEXT" ] || { printf 'ok'; exit 0; }
-    C=~/.cache/espn-odds
-    mkdir -p "$C"
-    NOW=$(date +%s)
-    for e in $NEXT; do
-      LG=${e%%|*}; rest=${e#*|}; ID=${rest%%|*}; rest=${rest#*|}; AT=${rest%%|*}; HABBR=${rest#*|}
-      RAW=${ID#*:}
-      F="$C/$LG-$RAW.json"
-      if [ -s "$F" ]; then
-        TS=$(jq -r '.ts // 0' "$F" 2>/dev/null)
-        HV=$(jq -r '.hv // 0' "$F" 2>/dev/null)
-        SV=$(jq -r '.sv // 0' "$F" 2>/dev/null)
-        if [ -n "$TS" ] && [ "$TS" != "null" ] && [ "$HV" = "1" ] && [ "$SV" = "3" ] && [ $((NOW-TS)) -lt 21600 ]; then continue; fi
-      fi
-      OUT=$(curl --proto '=https' --max-redirs 0 --max-filesize 2097152 --connect-timeout 8 --retry 0 -fsm 20 --compressed "https://site.api.espn.com/apis/site/v2/sports/soccer/$LG/summary?event=$RAW" 2>/dev/null | jq -c --arg lg "$LG" --arg id "$RAW" --argjson ts "$NOW" --arg hid "" --arg habbr "$HABBR" 'def dec: ((tostring) | if startswith("+") then .[1:] else . end | (try tonumber catch null)) as $n | if $n == null or $n == 0 then null elif $n > 0 then 1 + ($n / 100) else 1 + (100 / (0 - $n)) end; def O: ([.odds[]? | select(. != null and .moneyline != null)][0]) as $o | if $o == null then null else {h: (($o.moneyline.home.close.odds // $o.moneyline.home.open.odds // $o.homeTeamOdds.moneyLine // null) | dec), d: (($o.moneyline.draw.close.odds // $o.moneyline.draw.open.odds // $o.drawOdds.moneyLine // null) | dec), a: (($o.moneyline.away.close.odds // $o.moneyline.away.open.odds // $o.awayTeamOdds.moneyLine // null) | dec), ho: (($o.moneyline.home.open.odds // null) | dec), do: (($o.moneyline.draw.open.odds // null) | dec), ao: (($o.moneyline.away.open.odds // null) | dec), tot: (($o.total.over.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tov: ($o.total.over.close.odds | dec), tun: (($o.total.under.close.line // "") | sub("^[ou]";"") | (try tonumber catch null)), tuv: ($o.total.under.close.odds | dec), sph: (($o.pointSpread.home.close.line // "") | (try tonumber catch null)), sphv: ($o.pointSpread.home.close.odds | dec), spa: (($o.pointSpread.away.close.line // "") | (try tonumber catch null)), spav: ($o.pointSpread.away.close.odds | dec)} end; {id: ($lg + ":" + $id), ts: $ts, date: (.header.competitions[0].date? // null), at: ((.header.competitions[0].date? // "") | sub("Z$"; ":00Z") | (try fromdateiso8601 catch null)), odds: O, hv: 1, sv: 3, state: (.header.competitions[0].status.type.state // null), info: {venue: (.gameInfo.venue.fullName? // null), city: (.gameInfo.venue.address.city? // null), attendance: (.gameInfo.attendance? // null), referee: ((.gameInfo.referee.displayName? // .gameInfo.referee.name?) // null)}, stats: ([.boxscore.teams[]? | {team: (.team.abbreviation // ""), st: [.statistics[]? | {l: (.label // .name // ""), v: (.displayValue // (.value|tostring))}][0:12]}] // []), leaders: ([.leaders[]? | {t:(.team.abbreviation//""), n:(.name//.displayName//""), l:[(.leaders//[])[]? | {n:(.athlete.displayName//.fullName//""), v:(.displayValue//""), s:(.shortDisplayName//"")}][0:3]}][0:4]//[]), injuries: ([.injuries[]? | {t:(.team.abbreviation//""), n:(.athlete.displayName//""), s:(.status//""), d:(.details//"")}][0:6]//[]), events: ([.commentary[]? | select((.play.type.type // "") | test("goal|card|substitution|penalty")) | {m: (.time.displayValue // ""), x: (.text // "")}][0:8] // []), lineups: ([.rosters[]? | {t: (.team.abbreviation // ""), f: (.formation // ""), p: [(.roster // [])[]? | select(.starter == true) | {n: (.athlete.displayName // ""), j: (.jersey // "")}][0:11]}] // []), news: ([.news.articles[]? | {h: (.headline // ""), d: (.description // "")}][0:2] // []), h2h: (([.seasonseries[]? | select((.type? // "") == "head-to-head")][0]) as $s | if $s == null then null else (($s.events // []) | length) as $n | ([$s.events[]? | .competitors as $cs | select([$cs[] | select((((.team.id|tostring)==$hid) or ((.team.abbreviation? // "")==$habbr))) | .winner] | any)] | length) as $w | ([$s.events[]? | .competitors as $cs | select([$cs[] | select((((.team.id|tostring)!=$hid) and ((.team.abbreviation? // "")!=$habbr))) | .winner] | any)] | length) as $l | {n: $n, w: $w, d: ($n - $w - $l), l: $l, last: (((($s.events // []) | .[0]) as $e | if $e == null then null else {hs: ([$e.competitors[]? | select(.homeAway=="home") | .score][0] // null), as: ([$e.competitors[]? | select(.homeAway=="away") | .score][0] // null), won: ([$e.competitors[]? | select((((.team.id|tostring)==$hid) or ((.team.abbreviation? // "")==$habbr))) | .winner] | any)} end)), list: ([($s.events // [])[]? | {d: (.date[0:10] // ""), hs: (([.competitors[]? | select(.homeAway=="home") | .score][0]) // null), a: (([.competitors[]? | select(.homeAway=="away") | .score][0]) // null), w: ([.competitors[]? | select((((.team.id|tostring)==$hid) or ((.team.abbreviation? // "")==$habbr))) | .winner] | any)}] | .[0:5])} end)}')
-      if [ -n "$OUT" ] && [ "$OUT" != "null" ]; then printf '%s\n' "$OUT" > "$F.tmp" && mv "$F.tmp" "$F"; fi
-    done
-    printf 'ok'
-"""
+let prefetchScript="python3 ~/.config/omalauncher/widgets/football_import.py prefetch --items "+sh(prefetchArg)
 source prefetch=cmd("bash -c ${sh(prefetchScript)}")every 1h timeout 120s status
 source heroOdds=cmd("bash -c ${sh(heroOddsScript)}")every 1h json timeout 20s
 source oddsNow=file("~/.cache/espn-odds/current.json")json
@@ -1918,6 +377,7 @@ let euroMatches=extraAll.filter(g=>g.league==euroLg).sortBy(g=>g.at).reverse()
 let euroNext=nextNew.filter(g=>g.league==euroLg).sortBy(g=>g.at).take(6)
 let euroList=flatten([euroNext.take(4),euroMatches.take(8)])
 let euroTables=tables.filter(u=>(u.league??"")==euroLg)
+let tabTables=view=="MINE"||view=="RIV"?myTables:view=="TOP5"?topTables:euroTables
 let cupRoundIds=["qualifying-round","first-round","second-round","third-round","fourth-round","fifth-round","round-of-64","round-of-32","knockout-round-playoffs","round-of-16","quarterfinals","semifinals","final"]
 let knockAll=values(groupBy(flatten([knock.out??[],all.filter(g=>g.league==euroLg&&cupRoundIds.any(r=>r==(g.stage??"")))]),g=>g.id)).map(a=>first(a))
 let knockLg=knockAll.filter(g=>g.league==euroLg).sortBy(g=>g.at)
@@ -2082,6 +542,94 @@ Box{size:px;radius:4;background:alpha(muted,0.18)}
 
 
 
+component TableRow(tm,hl=false){
+let selected=hl||tm.ours!=null
+let zoneC=tm.zone=='green'?green:tm.zone=='blue'?blue:tm.zone=='orange'?orange:tm.zone=='red'?red:rgb(0,0,0,0)
+let gdTxt=tm.gd==null?"-":(tm.gd>0?"+":"")+(tm.gd+"")
+let stats=(pad(tm.played??0,2)+" "+pad(tm.won??0,2)+" "+pad(tm.drawn??0,2)+" "+pad(tm.lost??0,2)+" "+pad(tm.bp??"-",2)+":"+pad(tm.bc??"-",-2)+" "+pad(gdTxt,3)+" "+pad(tm.pts??0,3))
+Row{
+gap:tableWide?5:3
+align:center
+padding:[3,2]
+radius:6
+background:selected?alpha(accent,0.14):rgb(0,0,0,0)
+Box{width:3;height:18;radius:1.5;background:zoneC}
+Text{text:tm.rank??"—";width:tableWide?22:16;fontSize:fz-1;color:soft;align:end;maxLines:1}
+Crest{logo:tm.logo;px:16;name:tm.name??tm.abbr}
+Text{text:tm.name??tm.abbr;weight:1;style:small;fontSize:tableWide?fz:fz-1;bold:selected;color:selected?pop:foreground;maxLines:1}
+if tableWide{Text{text:tm.zlabel??"";style:label;color:soft;width:48;maxLines:1}}
+Text{text:stats;font:mono;fontSize:tableWide?fz:max(fz-2,8);color:selected?foreground:soft;align:end;maxLines:1}
+}
+}
+component TableBlock(u,hlA="",hlB=""){
+let g=u.group??""
+let isGroup=startsWith(g,"Group")||g=="League Phase"
+let gTxt=isGroup?(startsWith(g,"Group")?(lang=="fr"?replace(g,"Group","Groupe"):g):(lang=="fr"?"phase de ligue":"League phase")):""
+let title=(u.tag??"")+(g==""?"":" · "+(isGroup?gTxt:g))
+Column{
+gap:4
+if title!=""{Text{text:title;style:small;bold:true;color:soft;maxLines:2}}
+if count(u.teams??[])==0{
+Text{text:S.noStandings;style:small;color:soft;align:center;maxLines:2}
+}else{
+Row{gap:tableWide?5:3;align:center;padding:[2,2]
+Box{width:3;height:1;background:rgb(0,0,0,0)}
+Text{text:S.team;weight:1;style:label;color:soft;maxLines:1}
+if tableWide{Text{text:"Zone";style:label;color:soft;width:48;maxLines:1}}
+Text{text:pad("J",2)+" "+pad("V",2)+" "+pad("N",2)+" "+pad("D",2)+" "+pad("BP",2)+":"+pad("BC",-2)+" "+pad("+/-",3)+" "+pad("Pts",3);font:mono;fontSize:tableWide?fz:max(fz-2,8);style:label;color:soft;align:end;maxLines:1}
+}
+for tm in u.teams key (tm.abbr??"")+":"+((tm.rank??0)+""){
+TableRow{tm:tm;hl:((tm.abbr??"")!=""&&((tm.abbr??"")==hlA||(tm.abbr??"")==hlB))}
+}
+if count(u.legend??[])>0{
+Text{text:join((u.legend??[]).map(z=>"● "+(lang=="fr"?z.t:get(ENZ,z.t,z.t))),"   ");style:label;color:soft;maxLines:2}
+}
+}
+}
+}
+component StandingsSection(tablesList,hlA="",hlB="",dedicated=false){
+let validTables=(tablesList??[]).filter(u=>count(u.teams??[])>0)
+let pick=first(validTables.filter(u=>((u.league??"")+":"+(u.group??""))==tablePick)) ?? first(validTables)
+let pickKey=pick==null?"":((pick.league??"")+":"+(pick.group??""))
+let stLoading=standings==null&&standingsCache==null
+let stFailed=standings!=null&&!(standings.ok??true)&&count(standingsCache??[])==0
+let statusTxt=stLoading?S.standingsLoading:stFailed?S.sourceErr:S.noStandings
+Column{
+padding:[8,8]
+radius:14
+gap:8
+fill:width
+background:linear(0,0,0,1,[alpha(surface,0.88),alpha(background,0.92)])
+border:1
+borderColor:alpha(foreground,0.10)
+if !dedicated{
+Row{gap:8;align:center;fill:width
+Text{text:S.standingsT+" · "+S.standingsSub;style:small;bold:true;color:foreground;weight:1;maxLines:2}
+Text{text:showTables?S.stOn:S.stOff;style:label;bold:true;color:showTables?accent:soft;align:center;padding:[16,12];radius:11;background:alpha(showTables?accent:foreground,showTables?0.12:0.05);border:1;borderColor:alpha(showTables?accent:foreground,showTables?0.28:0.12);maxLines:1;onTap:showTables=!showTables}
+}
+}
+if showTables||dedicated{
+if count(validTables)>1{
+Flow{gap:6
+for u in validTables key ((u.league??"")+":"+(u.group??"")){
+let key=((u.league??"")+":"+(u.group??""))
+let selected=key==pickKey
+let gl=u.group??""
+let isGrp=startsWith(gl,"Group")||gl=="League Phase"
+let glTxt=isGrp?(startsWith(gl,"Group")?(lang=="fr"?replace(gl,"Group","Groupe"):gl):(lang=="fr"?"phase de ligue":"League phase")):""
+let label=(u.tag??"")+(glTxt==""?"":" · "+glTxt)
+Text{text:label;style:label;bold:selected;color:selected?accent:soft;align:center;padding:[15,11];radius:10;background:alpha(selected?accent:foreground,selected?0.16:0.05);border:1;borderColor:alpha(selected?accent:foreground,selected?0.38:0.12);maxLines:1;onTap:tablePick=key}
+}
+}
+}
+if pick!=null{
+TableBlock{u:pick;hlA:hlA;hlB:hlB}
+}else{
+Text{text:statusTxt;style:small;color:stFailed?red:soft;align:center;maxLines:2;onTap:{if stFailed{refresh()}}}
+}
+}
+}
+}
 component FormChip(l,px=15){
 Canvas{
 width:px;height:px-1
@@ -2131,7 +679,7 @@ let gdet=lower(g.detail??"")
 let special=contains(gdet,"postpon")?S.postponed:contains(gdet,"cancel")?S.cancelled:contains(gdet,"susp")?S.suspended:""
 let extraTag=contains(gdet,"aet")?"AET":(contains(gdet,"pen")?"PEN":"")
 let dtw=len(dstr??"")*5.2+1
-Box{fill:width;padding:[4,6];radius:8;background:linear(0,0,1,1,[alpha(hc,0.22),alpha(background,0.35),alpha(ac,0.22)]);border:1;borderColor:alpha(mix(hc,ac,0.5),0.18);onTap:{labOpen=false;run("printf '%s' "+sh(toJson(g))+" > ~/.cache/prematch-match.json");if g.state=='post'{run("printf '%s' "+sh(toJson(g))+" > ~/.cache/apres-match-request.json");sel=g.id;detailMode="post";openChapters=["post-match"]}else{handoff=g;detailMode="pre"};screen()}
+Box{fill:width;padding:[4,6];radius:8;background:linear(0,0,1,1,[alpha(hc,0.22),alpha(background,0.35),alpha(ac,0.22)]);border:1;borderColor:alpha(mix(hc,ac,0.5),0.18);onTap:{labOpen=false;run("printf '%s' "+sh(toJson(g))+" > ~/.cache/prematch-match.json");if g.state=='post'{run("printf '%s' "+sh(toJson(g))+" > ~/.cache/apres-match-request.json");sel=g.id;detailMode="post";openChapters=["post-match","post-classement"]}else{handoff=g;detailMode="pre"};screen()}
 Row{
 gap:2
 align:center
@@ -2157,9 +705,9 @@ if hmOurs&&res!=""&&!hide{
 FormChip{l:res;px:fz}
 }
 }
-Text{text:hide?"–":(hm.score??"?");fontSize:fz;font:mono;width:len((hm.score??"?")+"")*cpc;bold:!hide&&hm.winner;color:foreground;onTap:{if spoiler&&hide{revealed=(revealed+[g.id]).take(30)}else{labOpen=false;run("printf '%s' "+sh(toJson(g))+" > ~/.cache/prematch-match.json");run("printf '%s' "+sh(toJson(g))+" > ~/.cache/apres-match-request.json");sel=g.id;detailMode="post";openChapters=["post-match"];screen()}}}
+Text{text:hide?"–":(hm.score??"?");fontSize:fz;font:mono;width:len((hm.score??"?")+"")*cpc;bold:!hide&&hm.winner;color:foreground;onTap:{if spoiler&&hide{revealed=(revealed+[g.id]).take(30)}else{labOpen=false;run("printf '%s' "+sh(toJson(g))+" > ~/.cache/prematch-match.json");run("printf '%s' "+sh(toJson(g))+" > ~/.cache/apres-match-request.json");sel=g.id;detailMode="post";openChapters=["post-match","post-classement"];screen()}}}
 Text{text:dstr;style:label;width:dtw;align:center;color:soft;maxLines:1}
-Text{text:hide?"–":(aw.score??"?");fontSize:fz;font:mono;width:len((aw.score??"?")+"")*cpc;bold:!hide&&aw.winner;color:foreground;onTap:{if spoiler&&hide{revealed=(revealed+[g.id]).take(30)}else{labOpen=false;run("printf '%s' "+sh(toJson(g))+" > ~/.cache/prematch-match.json");run("printf '%s' "+sh(toJson(g))+" > ~/.cache/apres-match-request.json");sel=g.id;detailMode="post";openChapters=["post-match"];screen()}}}
+Text{text:hide?"–":(aw.score??"?");fontSize:fz;font:mono;width:len((aw.score??"?")+"")*cpc;bold:!hide&&aw.winner;color:foreground;onTap:{if spoiler&&hide{revealed=(revealed+[g.id]).take(30)}else{labOpen=false;run("printf '%s' "+sh(toJson(g))+" > ~/.cache/prematch-match.json");run("printf '%s' "+sh(toJson(g))+" > ~/.cache/apres-match-request.json");sel=g.id;detailMode="post";openChapters=["post-match","post-classement"];screen()}}}
 Box{width:slot;height:slot-1
 if awOurs&&res!=""&&!hide{
 FormChip{l:res;px:fz}
@@ -2283,7 +831,7 @@ let mDay=m==null||m.state=="in"?"":fmtTime(mAt,"d MMM",null,lang)
 let mTagLine=mDay==""?mTag:(mTag==""?mDay:mTag+" · "+mDay)
 let mDown=m==null?"":m.state=="in"?S.liveNowB:mAt-now<0?S.liveNowB:mAt-now<60?S.startingNow:S.kickoffIn+fmtDuration(mAt-now)
 if m!=null{
-Box{fill:width;padding:[12,10];radius:14*corners;border:1;borderColor:alpha(mix(mHc,mAc,0.5),0.45);background:linear(0,0,1,1,[alpha(mHc,0.42),alpha(background,0.30),alpha(mAc,0.42)]);onTap:{labOpen=false;run("printf '%s' "+sh(toJson(m))+" > ~/.cache/prematch-match.json");if m.state=='post'{run("printf '%s' "+sh(toJson(m))+" > ~/.cache/apres-match-request.json");sel=m.id;detailMode="post";openChapters=["post-match"]}else{handoff=m;detailMode="pre"};screen()}
+Box{fill:width;padding:[12,10];radius:14*corners;border:1;borderColor:alpha(mix(mHc,mAc,0.5),0.45);background:linear(0,0,1,1,[alpha(mHc,0.42),alpha(background,0.30),alpha(mAc,0.42)]);onTap:{labOpen=false;run("printf '%s' "+sh(toJson(m))+" > ~/.cache/prematch-match.json");if m.state=='post'{run("printf '%s' "+sh(toJson(m))+" > ~/.cache/apres-match-request.json");sel=m.id;detailMode="post";openChapters=["post-match","post-classement"]}else{handoff=m;detailMode="pre"};screen()}
 Row{gap:8;align:center;fill:width
 if showForm{BannerForm{t:m.home;lg:lg}}
 Column{weight:1;gap:1;align:center
@@ -2329,215 +877,124 @@ Column{gap:8
 for m in heroWindow key m.id{MatchBanner{m:m;w:w;h:h}}
 }
 }
-component MainList(chrome=true){
-Column{
-scroll:true
-fill:width
-background:linear(0,0,0,1,[alpha(uiPop,0.12),alpha(background,0.0),alpha(uiPop,0.08)])
-Row{
-gap:4
-align:center
+component WeekStrip(){
+Column{gap:4;fill:width
+Row{gap:3;align:center;fill:width
+for c in cal key c.k{
+let isToday=c.k==fmtTime(now,"yyyy-MM-dd")
+let sel=daySel==c.k||(todayOnly&&isToday)
+Box{weight:1;height:48;radius:12;align:center;background:sel?alpha(accent,0.20):isToday?alpha(accent,0.08):alpha(foreground,0.03);border:1;borderColor:sel?alpha(accent,0.55):alpha(foreground,0.08);onTap:{todayOnly=false;daySel=daySel==c.k?"":c.k;selJ=-1}
+Column{gap:0;align:center
+Text{text:isToday?upper(T.today):upper(c.d);fontSize:12;bold:sel||isToday;color:sel?foreground:soft;align:center;maxLines:1}
+Text{text:c.num+(c.n>0?" · "+c.n:"");fontSize:12;bold:sel;color:sel?accent:foreground;align:center;maxLines:1}
+}
+}
+}
+}
+}
+}
+component AppHeader(expand=false){
+Column{gap:0;fill:width;padding:[4,6]
+Row{gap:6;align:center;fill:width
+Column{weight:1;gap:0
+Text{text:expand?(mainTab=="tables"?T.classements:T.myMatches):fmtTime(now,"d MMM",null,lang);fontSize:expand?16:14;bold:true;color:foreground;maxLines:1}
+Row{gap:6;align:center
+Text{text:(expand?fmtTime(now,"EEE d MMM",null,lang)+" · ":"")+(liveBadge!=""?liveBadge:headStatus);fontSize:12;color:liveBadge!=""?green:lastOk==false?red:soft;maxLines:1}
+if count(healthNames)>0{Text{text:"⚠ "+count(healthNames);fontSize:12;bold:true;color:red;onTap:{labOpen=false;detailMode="";settingsOpen=true;screen()}}}
+}
+}
+Box{width:48;height:48;radius:12;align:center;background:alpha(foreground,0.04);border:1;borderColor:alpha(foreground,0.10);onTap:refresh()
+Text{text:"↻";fontSize:20;color:accent;align:center}
+}
+if expand{Box{width:48;height:48;radius:12;align:center;background:alpha(accent,0.10);border:1;borderColor:alpha(accent,0.22);onTap:{labOpen=false;settingsOpen=false;detailMode="";handoff=null;screen()}
+Text{text:"⤢";fontSize:19;color:accent;align:center}
+}
+}
+}
+}
+}
+component BottomDock(){
+let tabs=[{k:"matchs",i:"◉",t:T.matchs,a:!settingsOpen&&!labOpen&&mainTab=="matchs"},{k:"tables",i:"▤",t:T.classements,a:!settingsOpen&&!labOpen&&mainTab=="tables"},{k:"lab",i:"◬",t:T.labo,a:labOpen},{k:"settings",i:"⚙",t:T.reglages,a:settingsOpen}]
+Column{gap:0;fill:width;padding:[4,6];background:alpha(surface,0.92);border:1;borderColor:alpha(foreground,0.08)
+Row{gap:4;align:center;fill:width
+for t in tabs key t.k{
+Box{weight:1;height:56;radius:14;align:center;background:t.a?alpha(accent,0.14):rgb(0,0,0,0);onTap:{detailMode="";handoff=null;if t.k=="lab"{settingsOpen=false;labOpen=true;screen()}else if t.k=="settings"{labOpen=false;settingsOpen=true;screen()}else{settingsOpen=false;labOpen=false;mainTab=t.k}}
+Column{gap:1;align:center
+Text{text:t.i;fontSize:17;color:t.a?accent:soft;align:center}
+Text{text:t.t;fontSize:12;bold:t.a;color:t.a?foreground:soft;align:center;maxLines:1}
+}
+}
+}
+}
+}
+}
+component MatchsPane(){
+Column{gap:6;fill:width
+Row{gap:4;align:center;fill:width
 for m in modeTabs key m.id{
-Box{weight:1;padding:[7,4];radius:16;align:center;background:view==m.id?linear(0,0,1,1,[alpha(uiPop,0.30),alpha(uiPop,0.10)]):alpha(foreground,0.04);border:1;borderColor:view==m.id?alpha(uiPop,0.5):alpha(foreground,0.08);onTap:{view=m.id;selJ=-1}
+Box{weight:1;height:44;radius:14;align:center;background:view==m.id?alpha(accent,0.16):alpha(foreground,0.04);border:1;borderColor:view==m.id?alpha(accent,0.45):alpha(foreground,0.08);onTap:{view=m.id;selJ=-1}
 Text{text:m.short;style:label;bold:view==m.id;color:view==m.id?foreground:soft;align:center;maxLines:1}
 }
 }
 }
-if chrome{
-Row{gap:8;align:center;fill:width
-Text{text:"⤢  plein écran";style:label;bold:true;color:accent;weight:1;height:38;align:center;padding:[0,10];radius:12;background:linear(0,0,1,1,[alpha(accent,0.24),alpha(accent,0.07)]);border:1;borderColor:alpha(accent,0.40);maxLines:1;onTap:{labOpen=false;settingsOpen=false;detailMode="";screen()}}
-Text{text:"labo ▸";style:label;bold:true;color:uiPop;height:38;align:center;padding:[0,14];radius:12;background:linear(0,0,1,1,[alpha(uiPop,0.20),alpha(uiPop,0.05)]);border:1;borderColor:alpha(uiPop,0.34);maxLines:1;onTap:{settingsOpen=false;labOpen=true;screen()}}
-Text{text:"⚙";fontSize:17;color:accent;width:38;height:38;align:center;radius:12;background:alpha(foreground,0.05);border:1;borderColor:alpha(foreground,0.12);maxLines:1;onTap:{labOpen=false;settingsOpen=true;screen()}}
+if setupNeeded{
+Button{text:S.chooseTeams;fill:width;color:accent;onTap:{showTeams=true;screen()}}
 }
-}
-if liveBadge!=""{
-Text{text:liveBadge;style:label;color:count(liveF)>0?"#22c55e":soft;align:center;maxLines:1}
-}
-if filterOn{
-Text{text:S.filter+" : "+filterLabel+" ✕";style:label;color:pop;align:center;maxLines:1;onTap:{todayOnly=false;daySel=""}}
-}
-if compactMode||matchdayMode{
-Text{text:(compactMode?S.compact:S.matchday)+" ✕";style:label;color:pop;align:center;maxLines:1;onTap:{compactMode=false;matchdayMode=false}}
-}
-if matchdayMode&&matchday{
-Text{text:"⚽ "+S.matchday+(heroMatch==null?"":" · "+heroDown);style:label;color:pop;align:center;maxLines:1}
-}
-Rule{}
-if healthTxt!=""&&!setupNeeded{
-Text{text:healthShort;padding:4;style:label;color:red;align:center;maxLines:1;onTap:{detailMode="";screen()}}
-}
-if view=="TOP5"{
-Row{
-gap:4
-align:center
-for lg in topTabs key lg.id{
-Text{text:lg.short;weight:1;align:center;style:label;maxLines:1;color:topLg==lg.id?pop:soft;bold:topLg==lg.id;onTap:{topLg=topLg==lg.id?"ALL":lg.id;selJ=-1}}
-}
-}
-}else if view=="EUROPE"{
-Row{
-gap:4
-align:center
-for lg in euroTabs key lg.id{
-Text{text:lg.short;weight:1;align:center;style:label;maxLines:1;color:euroLg==lg.id?pop:soft;bold:euroLg==lg.id;onTap:{euroLg=lg.id;selJ=-1}}
-}
-}
-}else{
-Row{
-gap:4
-align:center
+if view=="MINE"&&filterOn{Text{text:S.filter+" : "+filterLabel+" ✕";style:label;color:pop;align:center;maxLines:1;onTap:{todayOnly=false;daySel=""}}}
+if view=="MINE"&&count(myTeams)>1&&!setupNeeded{
+Row{gap:4;align:center;fill:width
+Text{text:T.all;weight:1;height:40;radius:10;align:center;style:label;bold:team=="ALL";color:team=="ALL"?foreground:soft;background:team=="ALL"?alpha(accent,0.12):alpha(foreground,0.03);onTap:{team="ALL";selJ=-1}}
 for t in myTeams key t.key{
-let tCol=teamColors?(colors==null?muted:(get(colors,t.logo??"",null)==null?muted:get(get(colors,t.logo??"",{}),"c",muted))):pop
-Box{
-weight:1;align:center;padding:6;border:1;radius:12
-borderColor:team==t.abbr?tCol:alpha(tCol,0.22)
-background:linear(0,0,1,1,[alpha(tCol,team==t.abbr?0.38:0.18),alpha(background,0.28),alpha(tCol,team==t.abbr?0.20:0.08)])
-onTap:{team=team==t.abbr?"ALL":t.abbr;selJ=-1}
-Column{
-gap:3
-align:center
-Crest{logo:t.logo;px:26;name:t.name??t.short??t.abbr}
-if showForm{FormStrip{t:t;px:count(myTeams)>3?11:15}}
+Text{text:t.short??t.abbr;weight:1;height:40;radius:10;align:center;style:label;bold:team==t.abbr;color:team==t.abbr?foreground:soft;background:team==t.abbr?alpha(accent,0.12):alpha(foreground,0.03);maxLines:1;onTap:{team=team==t.abbr?"ALL":t.abbr;selJ=-1}}
 }
 }
 }
+let rows=view=="MINE"?upTile:view=="RIV"?rivalsTile:view=="TOP5"?topTile:euroList
+if view=="MINE"&&heroMatch!=null{
+MatchBanner{m:heroMatch;w:wide?88:48;h:wide?88:64}
 }
-}
-Rule{}
-if count(myTeams)==0{
-Button{text:S.chooseTeams;fill:width;color:pop;onTap:{showTeams=true;screen()}}
-Rule{}
-}
-if view=="MINE"{
-MatchBanners{w:wide?88:48;h:wide?88:64}
-Column{
-if games==null{
-Text{text:S.loading;style:small;color:soft}
-}else if gamesErr{
-Text{text:S.sourceErr+" "+(games.code??"");style:small;color:"#ef4444";align:center}
-}else if total==0&&(extraErr||seasonAllErr){
-Text{text:S.sourceErr;style:small;color:"#ef4444";align:center}
-}else if total==0&&filterOn{
-Text{text:S.noMatchDay+" · "+S.clearFilter;style:small;color:pop;align:center;maxLines:2;onTap:{todayOnly=false;daySel=""}}
-}else if total==0{
-Text{text:S.noMatchTeam;style:small;color:soft}
+if count(rows)==0{
+if gamesErr||extraErr||nextErr||histErr{
+Text{text:S.sourceErr;style:small;color:red;align:center}
 }else{
-if count(pastTake)>0{
-Box{fill:width;padding:[5,4];radius:8;background:linear(0,0,1,1,[alpha(uiPop,0.12),alpha(uiPop,0.02)]);border:1;borderColor:alpha(uiPop,0.12);onTap:{detailMode="";screen()}
-Text{text:S.recent+(count(pastA)>count(pastTake)?" +"+(count(pastA)-count(pastTake)):"");style:label;color:uiPop;align:center;maxLines:1}
-}
-for g in pastTake key g.id{LiveGame{g:g;compact:true}}
-Rule{}
-}
-if count(upShow)>0{
-Box{fill:width;padding:[5,4];radius:8;background:linear(0,0,1,1,[alpha(uiPop,0.12),alpha(uiPop,0.02)]);border:1;borderColor:alpha(uiPop,0.12);onTap:{detailMode="";screen()}
-Text{text:(count(liveF)>0?S.upLive:S.upcoming)+(count(upShow)>count(upTile)?" +"+(count(upShow)-count(upTile)):"");style:label;color:uiPop;align:center;maxLines:1}
-}
-for g in upTile key g.id{LiveGame{g:g;compact:true}}
-}
-}
-}
-}else if view=="RIV"{
-Column{
-Text{text:rivLabel+liveWarn;style:label;color:soft;align:center;maxLines:1}
-if extra==null&&nextup==null{
-Text{text:S.loading;style:small;color:soft}
-}else if extraErr&&nextErr{
-Text{text:S.sourceErr;style:small;color:"#ef4444";align:center}
-}else if count(rivalsTile)==0&&(extraErr||nextErr){
-Text{text:S.sourceErr;style:small;color:"#ef4444";align:center}
-}else if count(rivalsTile)==0{
-Text{text:S.noRecent;style:small;color:soft}
-}else{
-for g in rivalsTile key g.id{LiveGame{g:g;compact:true}}
-}
-}
-}else if view=="EUROPE"{
-Column{
-Text{text:euroLabel+liveWarn;style:label;color:soft;align:center;maxLines:1}
-if extra==null&&nextup==null&&histfull==null{
-Text{text:S.loading;style:small;color:soft}
-}else if extraErr&&nextErr&&histErr{
-Text{text:S.sourceErr;style:small;color:"#ef4444";align:center}
-}else if euroCurJ!=null&&euroMaxJ!=null{
-if euroHero!=null{
-LiveGame{g:euroHero;compact:true}
-Rule{}
-}
-Row{
-gap:4
-align:center
-Text{text:S.prev;width:64;padding:8;align:center;fontSize:fz;maxLines:1;color:euroCurJ!=null&&euroMinJ!=null&&euroCurJ>euroMinJ?foreground:muted;onTap:selJ=euroCurJ-1}
-Text{text:euroCurJ==null?"…":"${JP}${euroCurJ} → ${JP}${euroUpJ}";weight:1;style:label;align:center;maxLines:1;color:selJ<0?pop:soft;onTap:selJ=-1}
-Text{text:S.nextBtn;width:64;padding:8;align:center;fontSize:fz;maxLines:1;color:euroCurJ!=null&&euroMaxJ!=null&&euroCurJ<euroMaxJ?foreground:muted;onTap:selJ=euroCurJ+1}
-}
-Rule{}
-if count(euroUpMatches)==0{
-Text{text:euroCurJ!=null&&euroMaxPlayed!=null&&euroCurJ>=euroMaxJ?S.seasonOver:S.noUpcoming;style:small;color:soft;align:center}
-}else{
-for g in euroUpMatches key g.id{LiveGame{g:g;compact:true}}
-}
-Rule{}
-Text{text:"· ${JP}${euroCurJ} ·";style:label;color:pop;align:center}
-if count(euroResMatches)==0{
-Text{text:S.noResults;style:small;color:soft;align:center}
-}else{
-for g in euroResMatches key g.id{LiveGame{g:g;compact:true}}
-}
-}else if count(euroList)==0&&(extraErr||nextErr||histErr){
-Text{text:S.sourceErr;style:small;color:"#ef4444";align:center}
-}else if count(euroList)==0{
-Text{text:S.noRecent;style:small;color:soft}
-}else{
-for g in euroList key g.id{LiveGame{g:g;compact:true}}
-}
+Text{text:view=="MINE"?(count(myTeams)==0?S.chooseTeams:S.noUpcoming):S.noMatchAny;style:small;color:soft;align:center}
 }
 }else{
-Column{
-Text{text:(topLg=="ALL"?topLabel:topLabel+" · "+S.tapAll)+liveWarn;style:label;color:topLg=="ALL"?soft:pop;align:center;maxLines:1;onTap:topLg="ALL"}
-if extra==null&&nextup==null&&histfull==null{
-Text{text:S.loading;style:small;color:soft}
-}else if extraErr&&nextErr&&histErr{
-Text{text:S.sourceErr;style:small;color:"#ef4444";align:center}
-}else if curLg!=null&&maxJ!=null&&curJ!=null{
-if topHero!=null{
-LiveGame{g:topHero;compact:true}
-Rule{}
+Text{text:view=="MINE"?T.next:view=="RIV"?S.tabRiv:view=="TOP5"?S.top5Matches:S.euroMatches;style:label;color:pop;align:center;maxLines:1}
+for g in rows.take(8) key g.id{LiveGame{g:g;compact:true}}
 }
-Row{
-gap:4
-align:center
-Text{text:S.prev;width:64;padding:8;align:center;fontSize:fz;maxLines:1;color:curJ!=null&&minJ!=null&&curJ>minJ?foreground:muted;onTap:selJ=curJ-1}
-Text{text:curJ==null?"…":"${JP}${curJ} → ${JP}${topUpJ}";weight:1;style:label;align:center;maxLines:1;color:selJ<0?pop:soft;onTap:selJ=-1}
-Text{text:S.nextBtn;width:64;padding:8;align:center;fontSize:fz;maxLines:1;color:curJ!=null&&maxJ!=null&&curJ<maxJ?foreground:muted;onTap:selJ=curJ+1}
+if view=="MINE"&&count(pastA)>0{
+Box{fill:width;height:44;radius:12;align:center;background:alpha(foreground,0.04);border:1;borderColor:alpha(foreground,0.10);onTap:pastOpen=!pastOpen
+Text{text:T.recent+" ("+count(pastA)+") "+(pastOpen?"▴":"▾");style:label;color:soft;align:center;maxLines:1}
 }
-Rule{}
-if count(topUpMatches)==0{
-Text{text:curJ!=null&&maxPlayed!=null&&curJ>=maxJ?S.seasonOver:S.noUpcoming;style:small;color:soft;align:center}
+if view=="MINE"&&pastOpen{
+for g in pastA.sortBy(g=>-g.at).take(5) key g.id{LiveGame{g:g;compact:true}}
+}
+}
+}
+}
+component HomePane(expand=false){
+Column{fill:true;gap:0;background:linear(0,0,0,1,[alpha(uiPop,0.12),alpha(background,0.0),alpha(uiPop,0.08)])
+AppHeader{expand:expand}
+if mainTab=="matchs"{
+Column{scroll:true;weight:1;gap:6;padding:[2,6]
+if view=="MINE"&&!setupNeeded{WeekStrip{}}
+MatchsPane{}
+}
 }else{
-for g in topUpMatches key g.id{LiveGame{g:g;compact:true}}
-}
-Rule{}
-Text{text:"· ${JP}${curJ} ·";style:label;color:pop;align:center}
-if count(topResMatches)==0{
-Text{text:S.noResults;style:small;color:soft;align:center}
+Column{scroll:true;weight:1;gap:8;padding:[4,8]
+let shownTables=count(tabTables)>0?tabTables:myTablesAll
+if count(shownTables)==0{
+Text{text:S.noStandings;style:small;color:soft;align:center}
 }else{
-for g in topResMatches key g.id{LiveGame{g:g;compact:true}}
-}
-}else if count(topTile)==0&&(extraErr||nextErr){
-Text{text:S.sourceErr;style:small;color:"#ef4444";align:center}
-}else if count(topTile)==0{
-Text{text:S.noRecent;style:small;color:soft}
-}else{
-for g in topTile key g.id{LiveGame{g:g;compact:true}}
+StandingsSection{tablesList:shownTables;dedicated:true}
 }
 }
 }
+BottomDock{}
 }
 }
-
-onTap:{labOpen=false;detailMode="pre";screen()}
-MainList{}
+HomePane{}
 
 
 
@@ -2565,7 +1022,6 @@ source pmGames = file("~/.cache/espn-games.json") json
 source pmExtra = file("~/.cache/espn-extra.json") json
 source pmNextup = file("~/.cache/espn-nextup.json") json
 source hist = cmd("cat ~/.cache/espn-history.json") every 6h json
-source pmTables = file("~/.cache/espn-standings.json") json
 source pmColors = file("~/.cache/espn-logos/colors.json") json
 source fd = file("~/.cache/espn-fd.json") json
 source fa = file("~/.cache/espn-fd-analysis.json") json
@@ -2574,7 +1030,7 @@ source fmXgSync = cmd("python3 ~/.config/omalauncher/widgets/fotmob_xg.py sync")
 source histCal = cmd("python3 ~/.config/omalauncher/widgets/prematch-history.py sync") every 24h json timeout 120s
 source syn = file("~/.cache/prematch-synthesis.json") json
 source teams = file("~/.cache/espn-teams.json") json
-source pmCal = cmd("python3 ~/.config/omalauncher/widgets/prematch-preds.py calibrate") every 1h json timeout 30s
+source pmCal = cmd("python3 ~/.config/omalauncher/widgets/prematch-preds.py calibrate") every 1h json timeout 90s
 
 let pmAll = flatten([pmGames ?? [], pmExtra ?? []])
 let fileMatch = pmSelected != null && pmSelected.id != null ? pmSelected : null
@@ -2658,7 +1114,7 @@ let hBtts = count(hGames.filter(g => int(g.home.score ?? 0) > 0 && int(g.away.sc
 let aBtts = count(aGames.filter(g => int(g.home.score ?? 0) > 0 && int(g.away.score ?? 0) > 0))
 let hOver = count(hGames.filter(g => int(g.home.score ?? 0) + int(g.away.score ?? 0) > 2))
 let aOver = count(aGames.filter(g => int(g.home.score ?? 0) + int(g.away.score ?? 0) > 2))
-let pmTb = first((pmTables ?? []).filter(u => (u.league ?? "") == league))
+let pmTb = first(tables.filter(u => (u.league ?? "") == league && (u.teams ?? []).any(t => t.abbr == pmHAbbr || t.abbr == pmAAbbr))) ?? first(tables.filter(u => (u.league ?? "") == league))
 let pmHRow = pmTb == null ? null : first((pmTb.teams ?? []).filter(t => t.abbr == pmHAbbr))
 let pmARow = pmTb == null ? null : first((pmTb.teams ?? []).filter(t => t.abbr == pmAAbbr))
 let hPPG = pmHRow == null || (pmHRow.played ?? 0) == 0 ? "—" : fixed((pmHRow.pts ?? 0) / (pmHRow.played ?? 1), 2)
@@ -2808,26 +1264,6 @@ component PmBadge(logo, name, color, textColor) {
       Image { src: logo == "" ? "" : "~/.cache/espn-logos/banner/${logo}"; size: 58; fit: contain; label: name }
     }
     Text { text: name; bold: true; fontSize: 14; color: textColor; align: center; minLines: 2; maxLines: 2 }
-  }
-}
-component AppRow(tm, lg) {
-  let tr = first((teams ?? []).filter(t => t.abbr == tm.abbr))
-  let crest = (tm.logo ?? "") == "" ? (tr == null ? "" : (tr.logo ?? "")) : (tm.logo ?? "")
-  let tc = pmColors == null ? accent : (get(pmColors, crest, null) == null ? accent : get(get(pmColors, crest, {}), "c", accent))
-  let fg = leaguePool.filter(g => g.state == "post" && (g.league ?? "") == lg && ((g.home.abbr ?? "") == tm.abbr || (g.away.abbr ?? "") == tm.abbr)).sortBy(g => -g.at).take(5).reverse()
-  let form = fg.map(g => (g.home.abbr ?? "") == tm.abbr ? (g.home.winner ? "V" : g.away.winner ? "D" : "N") : (g.away.winner ? "V" : g.home.winner ? "D" : "N"))
-  Row { gap: 3; align: center; padding: [3, 2]; radius: 6; background: linear(0, 0, 1, 0, [alpha(tc, tm.ours == null ? 0.12 : 0.24), alpha(background, 0.0)])
-    Box { width: 3; height: 18; radius: 1.5; background: tm.zone == "green" ? "#22c55e" : tm.zone == "blue" ? "#3b82f6" : tm.zone == "orange" ? "#f59e0b" : tm.zone == "red" ? "#ef4444" : rgb(0, 0, 0, 0) }
-    Text { text: tm.rank; width: 30; style: label; color: muted; align: end; maxLines: 1 }
-    Box { size: 16; radius: 4; background: alpha(muted, 0.18) if crest == "" { Text { text: sub(tm.abbr, 0, 2); style: label; color: muted; align: center } } else { Image { src: "~/.cache/espn-logos/soccer/${crest}"; size: 16; fit: contain; label: tm.name } } }
-    Text { text: tm.name; weight: 1; style: small; color: tm.ours == null ? mix(tc, foreground, 0.35) : accent; bold: tm.ours != null; maxLines: 1 }
-    Text { text: tm.played; width: 17; style: label; color: muted; align: end; maxLines: 1 }
-    Text { text: tm.won; width: 14; style: label; color: muted; align: end; maxLines: 1 }
-    Text { text: tm.drawn; width: 14; style: label; color: muted; align: end; maxLines: 1 }
-    Text { text: tm.lost; width: 14; style: label; color: muted; align: end; maxLines: 1 }
-    Text { text: tm.gd > 0 ? "+${tm.gd}" : "${tm.gd}"; width: 23; style: label; color: muted; align: end; maxLines: 1 }
-    Text { text: tm.pts; width: 22; style: small; bold: true; color: foreground; align: end; maxLines: 1 }
-    Text { spans: form.map(r => ({text: r, color: r == "V" ? "#22c55e" : r == "D" ? "#ef4444" : "#f59e0b"})); style: label; width: 48; align: center; maxLines: 1; letterSpacing: 2 }
   }
 }
 component Chips(form) {
@@ -3265,8 +1701,8 @@ every 10m {
 }
 
 source amNow = clock every 1m
-source preds = cmd("python3 ~/.config/omalauncher/widgets/prematch-preds.py list") every 5m json timeout 30s
-source amCal = cmd("python3 ~/.config/omalauncher/widgets/prematch-preds.py calibrate") every 10m json timeout 30s
+source preds = cmd("python3 ~/.config/omalauncher/widgets/prematch-preds.py list") every 5m json timeout 90s
+source amCal = cmd("python3 ~/.config/omalauncher/widgets/prematch-preds.py calibrate") every 10m json timeout 90s
 source amSelected = file("~/.cache/prematch-match.json") json
 source request = file("~/.cache/apres-match-request.json") json
 
@@ -3482,29 +1918,6 @@ component ProbBar(h, d, a, hc, ac) {
     Box { weight: max(h * 100, 1); height: 8; radius: 3; background: alpha(hc, 0.85) }
     Box { weight: max(d * 100, 1); height: 8; radius: 3; background: alpha(amCViolet, 0.85) }
     Box { weight: max(a * 100, 1); height: 8; radius: 3; background: alpha(ac, 0.85) }
-  }
-}
-
-component BrierDuel(model, market, cModel, cMarket) {
-  let maxV = max(max(model, market), 0.01)
-  Column { gap: 4
-    Row { gap: 5; align: center
-      Text { text: "Modèle"; style: label; width: 48; color: muted; maxLines: 1 }
-      Row { weight: 1; height: 8
-        Box { weight: max(model / maxV * 100, 1); height: 8; radius: 4; background: cModel }
-        Box { weight: max(100 - model / maxV * 100, 1); height: 8; background: alpha(foreground, 0.04) }
-      }
-      Text { text: replace(fixed(model, 3), ".", ","); style: label; color: cModel; width: 44; align: end; maxLines: 1 }
-    }
-    Row { gap: 5; align: center
-      Text { text: "Cotes"; style: label; width: 48; color: muted; maxLines: 1 }
-      Row { weight: 1; height: 8
-        Box { weight: max(market / maxV * 100, 1); height: 8; radius: 4; background: cMarket }
-        Box { weight: max(100 - market / maxV * 100, 1); height: 8; background: alpha(foreground, 0.04) }
-      }
-      Text { text: replace(fixed(market, 3), ".", ","); style: label; color: cMarket; width: 44; align: end; maxLines: 1 }
-    }
-    Text { text: "Plus bas = mieux. Le Brier mesure la justesse des probabilités, pas le score exact."; style: label; color: muted; maxLines: 2 }
   }
 }
 
@@ -3785,7 +2198,7 @@ component Chapter(id, n, t, sub, c) {
   Row {
     gap: 8
     align: center
-    padding: [8, 5]
+    padding: [0, 5]
     radius: 12
     background: linear(0, 0, 1, 0, [alpha(c, open ? 0.34 : 0.22), alpha(c, 0.05)])
     border: 1
@@ -3798,7 +2211,7 @@ component Chapter(id, n, t, sub, c) {
       Text { text: n + " · " + t; style: title; bold: true; color: mix(c, foreground, 0.22); maxLines: 1; letterSpacing: 0.2 }
       if sub != "" { Text { text: sub; style: label; color: muted; maxLines: 2 } }
     }
-    Text { text: open ? "−" : "+"; fontSize: 18; bold: true; color: c }
+    Text { text: open ? "−" : "+"; fontSize: 18; bold: true; color: c; width: 48; height: 48; align: center }
   }
 }
 
@@ -3808,53 +2221,210 @@ Column{
 gap:10
 background:linear(0,0,0,1,[alpha(uiPop,0.12),alpha(background,0.0),alpha(uiPop,0.08)])
 if settingsOpen{
-  Column {
-    scroll: true
-    gap: 12
-    padding: [4, 10]
-    Row {
-      gap: 10
-      align: center
-      padding: [8, 10]
-      Text { text: "←"; fontSize: 22; color: accent; width: 44; height: 44; align: center; onTap: { settingsOpen = false } }
-      Text { text: "réglages"; fontSize: 16; fontWeight: 650; weight: 1; maxLines: 1 }
-    }
-    Section { c: accent; t: "Mes équipes"; sub: "1 à 5 clubs ou sélections" }
-    Text { text: count(myTeams) == 0 ? "aucune équipe" : join(myTeams.map(t => t.name ?? t.short ?? t.abbr), " · "); style: small; color: foreground; maxLines: 3 }
-    Button { height: 44; text: "modifier mes équipes"; color: accent; onTap: { draft = myTeams; query = ""; showTeams = true; settingsOpen = false; screen() } }
-
-    Section { c: cyan; t: "Taille de l’interface"; sub: "texte et densité" }
-    Row {
-      gap: 8
-      for o in [{l: "S", v: "S"}, {l: "M", v: "M"}, {l: "L", v: "L"}, {l: "XL", v: "XL"}] key o.v {
-        Box {
-          weight: 1
-          height: 44
-          radius: 12
-          align: center
-          background: uiSize == o.v ? alpha(cyan, 0.22) : alpha(foreground, 0.04)
-          border: 1
-          borderColor: uiSize == o.v ? alpha(cyan, 0.50) : alpha(foreground, 0.10)
-          onTap: uiSize = o.v
-          Text { text: o.l; fontSize: 16; bold: uiSize == o.v; color: uiSize == o.v ? foreground : muted; align: center }
-        }
-      }
-    }
-
-    Button { height: 44; text: "fermer les réglages"; color: muted; onTap: { settingsOpen = false } }
-    Spacer { height: 20 }
-  }
+Column{weight:1;gap:0
+Column{scroll:true;weight:1;gap:10;padding:[4,10]
+Row{gap:10;align:center
+Text{text:"←";fontSize:22;color:accent;width:48;height:48;align:center;onTap:settingsOpen=false}
+}
+Grid{columns:3;gap:6;fill:width
+for o in [{id:"teams",l:T.teams},{id:"matches",l:T.matches},{id:"display",l:T.display},{id:"alerts",l:T.alerts},{id:"data",l:T.data},{id:"about",l:T.about}] key o.id{
+Box{height:48;radius:12;align:center;background:settingsTab==o.id?alpha(accent,0.18):alpha(foreground,0.04);border:1;borderColor:settingsTab==o.id?alpha(accent,0.48):alpha(foreground,0.08);onTap:settingsTab=o.id
+Text{text:o.l;fontSize:12;bold:settingsTab==o.id;color:settingsTab==o.id?foreground:soft;align:center;maxLines:1}
+}
+}
+}
+if settingsTab=="teams"{
+Section{c:accent;t:T.teams;sub:S.range}
+Text{text:count(myTeams)==0?S.nonePick:join(myTeams.map(t=>t.name??t.short??t.abbr)," · ");style:small;color:foreground;maxLines:3}
+Button{height:48;text:T.editTeams;color:accent;onTap:{settingsOpen=false;draft=myTeams;query="";showTeams=true;screen()}}
+Text{text:lang=="fr"?"Langue":"Language";style:small;bold:true;color:soft}
+Row{gap:8;fill:width
+for o in [{l:"Français",v:"fr"},{l:"English",v:"en"}] key o.v{
+Box{weight:1;height:48;radius:12;align:center;background:lang==o.v?alpha(accent,0.18):alpha(foreground,0.04);border:1;borderColor:lang==o.v?alpha(accent,0.48):alpha(foreground,0.08);onTap:lang=o.v
+Text{text:o.l;fontSize:13;bold:lang==o.v;color:lang==o.v?foreground:soft;align:center}
+}
+}
+}
+Text{text:T.rivals;style:small;bold:true;color:soft}
+Input{placeholder:T.rivalsHint;text:rivalsCsv;onChange:rivalsCsv=value}
+if count(rivalsList)>0{Text{text:join(rivalsList," · ");style:small;color:accent;maxLines:2}}
+Text{text:T.alertsClub+" · "+T.muteTeams;style:small;bold:true;color:soft}
+for tm in myTeams key tm.key{
+Row{gap:8;align:center;fill:width
+Text{text:tm.short??tm.abbr??tm.name;fontSize:13;color:foreground;weight:1;maxLines:1}
+Box{height:48;padding:[0,14];radius:12;align:center;background:alpha(muteTeams.any(a=>a==(tm.abbr??""))?red:accent,0.10);border:1;borderColor:alpha(muteTeams.any(a=>a==(tm.abbr??""))?red:accent,0.28);onTap:muteTeams=muteTeams.any(a=>a==(tm.abbr??""))?muteTeams.filter(a=>a!=(tm.abbr??"")):(muteTeams+[(tm.abbr??"")])
+Text{text:muteTeams.any(a=>a==(tm.abbr??""))?T.no:T.yes;fontSize:12;bold:true;color:muteTeams.any(a=>a==(tm.abbr??""))?red:accent}
+}
+}
+}
+}else if settingsTab=="matches"{
+Section{c:cyan;t:T.matches;sub:T.matchs}
+Box{fill:width;height:48;radius:12;padding:[0,12];align:center;background:alpha(foreground,0.04);border:1;borderColor:alpha(foreground,0.08);onTap:compactMode=!compactMode
+Row{gap:8;align:center;fill:width
+Text{text:T.compact;fontSize:13;color:foreground;weight:1;maxLines:1}
+Text{text:compactMode?"ON":"OFF";fontSize:12;bold:true;color:compactMode?accent:soft;maxLines:1}
+}
+}
+Box{fill:width;height:48;radius:12;padding:[0,12];align:center;background:alpha(foreground,0.04);border:1;borderColor:alpha(foreground,0.08);onTap:matchdayMode=!matchdayMode
+Row{gap:8;align:center;fill:width
+Text{text:T.matchday;fontSize:13;color:foreground;weight:1;maxLines:1}
+Text{text:matchdayMode?"ON":"OFF";fontSize:12;bold:true;color:matchdayMode?accent:soft;maxLines:1}
+}
+}
+Box{fill:width;height:48;radius:12;padding:[0,12];align:center;background:alpha(foreground,0.04);border:1;borderColor:alpha(foreground,0.08);onTap:todayOnly=!todayOnly
+Row{gap:8;align:center;fill:width
+Text{text:T.todayOnly;fontSize:13;color:foreground;weight:1;maxLines:1}
+Text{text:todayOnly?"ON":"OFF";fontSize:12;bold:true;color:todayOnly?accent:soft;maxLines:1}
+}
+}
+Box{fill:width;height:48;radius:12;padding:[0,12];align:center;background:alpha(foreground,0.04);border:1;borderColor:alpha(foreground,0.08);onTap:spoiler=!spoiler
+Row{gap:8;align:center;fill:width
+Text{text:T.spoiler;fontSize:13;color:foreground;weight:1;maxLines:1}
+Text{text:spoiler?"ON":"OFF";fontSize:12;bold:true;color:spoiler?accent:soft;maxLines:1}
+}
+}
+Box{fill:width;height:48;radius:12;padding:[0,12];align:center;background:alpha(foreground,0.04);border:1;borderColor:alpha(foreground,0.08);onTap:lowData=!lowData
+Row{gap:8;align:center;fill:width
+Text{text:T.lowData;fontSize:13;color:foreground;weight:1;maxLines:1}
+Text{text:lowData?"ON":"OFF";fontSize:12;bold:true;color:lowData?accent:soft;maxLines:1}
+}
+}
+Box{fill:width;height:48;radius:12;padding:[0,12];align:center;background:alpha(foreground,0.04);border:1;borderColor:alpha(foreground,0.08);onTap:showOdds=!showOdds
+Row{gap:8;align:center;fill:width
+Text{text:T.odds;fontSize:13;color:foreground;weight:1;maxLines:1}
+Text{text:showOdds?"ON":"OFF";fontSize:12;bold:true;color:showOdds?accent:soft;maxLines:1}
+}
+}
+Box{fill:width;height:48;radius:12;padding:[0,12];align:center;background:alpha(foreground,0.04);border:1;borderColor:alpha(foreground,0.08);onTap:showForm=!showForm
+Row{gap:8;align:center;fill:width
+Text{text:T.form;fontSize:13;color:foreground;weight:1;maxLines:1}
+Text{text:showForm?"ON":"OFF";fontSize:12;bold:true;color:showForm?accent:soft;maxLines:1}
+}
+}
+Text{text:T.lead+" · "+leadH+" h";style:small;bold:true;color:soft}
+Row{gap:6;fill:width
+for lh in [1,3,6,12,24] key lh{
+Box{weight:1;height:48;radius:10;align:center;background:leadH==lh?alpha(accent,0.18):alpha(foreground,0.04);border:1;borderColor:leadH==lh?alpha(accent,0.48):alpha(foreground,0.08);onTap:leadH=lh
+Text{text:lh+" h";fontSize:12;bold:leadH==lh;color:leadH==lh?foreground:soft;align:center}
+}
+}
+}
+}else if settingsTab=="display"{
+Section{c:cyan;t:T.display;sub:T.size}
+Row{gap:8;fill:width
+for o in [{l:"S",v:"S"},{l:"M",v:"M"},{l:"L",v:"L"},{l:"XL",v:"XL"}] key o.v{
+Box{weight:1;height:48;radius:12;align:center;background:uiSize==o.v?alpha(accent,0.20):alpha(foreground,0.04);border:1;borderColor:uiSize==o.v?alpha(accent,0.48):alpha(foreground,0.08);onTap:uiSize=o.v
+Text{text:o.l;fontSize:14;bold:uiSize==o.v;color:uiSize==o.v?foreground:soft;align:center}
+}
+}
+}
+Box{fill:width;height:48;radius:12;padding:[0,12];align:center;background:alpha(foreground,0.04);border:1;borderColor:alpha(foreground,0.08);onTap:hcMode=!hcMode
+Row{gap:8;align:center;fill:width
+Text{text:T.hc;fontSize:13;color:foreground;weight:1;maxLines:1}
+Text{text:hcMode?"ON":"OFF";fontSize:12;bold:true;color:hcMode?accent:soft;maxLines:1}
+}
+}
+Box{fill:width;height:48;radius:12;padding:[0,12];align:center;background:alpha(foreground,0.04);border:1;borderColor:alpha(foreground,0.08);onTap:cbMode=!cbMode
+Row{gap:8;align:center;fill:width
+Text{text:T.cb;fontSize:13;color:foreground;weight:1;maxLines:1}
+Text{text:cbMode?"ON":"OFF";fontSize:12;bold:true;color:cbMode?accent:soft;maxLines:1}
+}
+}
+Box{fill:width;height:48;radius:12;padding:[0,12];align:center;background:alpha(foreground,0.04);border:1;borderColor:alpha(foreground,0.08);onTap:teamColors=!teamColors
+Row{gap:8;align:center;fill:width
+Text{text:T.teamColors;fontSize:13;color:foreground;weight:1;maxLines:1}
+Text{text:teamColors?"ON":"OFF";fontSize:12;bold:true;color:teamColors?accent:soft;maxLines:1}
+}
+}
+}else if settingsTab=="alerts"{
+Section{c:purple;t:T.alerts;sub:T.pause}
+Box{fill:width;height:48;radius:12;padding:[0,12];align:center;background:alpha(foreground,0.04);border:1;borderColor:alpha(foreground,0.08);onTap:pauseUntil=pauseUntil>now?0:now+86400
+Row{gap:8;align:center;fill:width
+Text{text:T.pause;fontSize:13;color:foreground;weight:1;maxLines:1}
+Text{text:pauseUntil>now?"ON":"OFF";fontSize:12;bold:true;color:pauseUntil>now?accent:soft;maxLines:1}
+}
+}
+Box{fill:width;height:48;radius:12;padding:[0,12];align:center;background:alpha(foreground,0.04);border:1;borderColor:alpha(foreground,0.08);onTap:quietOn=!quietOn
+Row{gap:8;align:center;fill:width
+Text{text:T.quiet;fontSize:13;color:foreground;weight:1;maxLines:1}
+Text{text:quietOn?"ON":"OFF";fontSize:12;bold:true;color:quietOn?accent:soft;maxLines:1}
+}
+}
+Box{fill:width;height:48;radius:12;padding:[0,12];align:center;background:alpha(foreground,0.04);border:1;borderColor:alpha(foreground,0.08);onTap:{digestOn=!digestOn;digestAt=0;refresh()}
+Row{gap:8;align:center;fill:width
+Text{text:T.digest;fontSize:13;color:foreground;weight:1;maxLines:1}
+Text{text:digestOn?"ON":"OFF";fontSize:12;bold:true;color:digestOn?accent:soft;maxLines:1}
+}
+}
+Box{fill:width;height:48;radius:12;padding:[0,12];align:center;background:alpha(foreground,0.04);border:1;borderColor:alpha(foreground,0.08);onTap:weeklyOn=!weeklyOn
+Row{gap:8;align:center;fill:width
+Text{text:T.weekly;fontSize:13;color:foreground;weight:1;maxLines:1}
+Text{text:weeklyOn?"ON":"OFF";fontSize:12;bold:true;color:weeklyOn?accent:soft;maxLines:1}
+}
+}
+Box{fill:width;height:48;radius:12;padding:[0,12];align:center;background:alpha(foreground,0.04);border:1;borderColor:alpha(foreground,0.08);onTap:{prewarmOn=!prewarmOn;prewarmAt=0;refresh()}
+Row{gap:8;align:center;fill:width
+Text{text:T.prewarm;fontSize:13;color:foreground;weight:1;maxLines:1}
+Text{text:prewarmOn?"ON":"OFF";fontSize:12;bold:true;color:prewarmOn?accent:soft;maxLines:1}
+}
+}
+Button{height:48;text:T.resetRem;color:soft;onTap:{nextDone=[];kickDone=[];h12Id="";kickId="";h12At=0;kickAt=0;digestAt=0;prewarmAt=0;revealed=[];pauseUntil=0}}
+}else if settingsTab=="data"{
+Section{c:red;t:T.data;sub:S.health}
+Text{text:T.importCfg;style:small;bold:true;color:soft}
+Input{placeholder:T.importHint;text:importRaw;onChange:{importRaw=value;importOk=false;importTried=false}}
+Row{gap:8;align:center;fill:width
+Button{height:48;weight:1;text:T.importBtn;color:accent;onTap:{importTried=true;if importRaw!=""{let importedTeams=parseJson(importRaw);if count(importedTeams)>0{myTeams=importedTeams;importOk=true;refresh()}}}}
+if importOk{Text{text:T.importOk;style:small;color:accent;maxLines:1}}
+else if importTried{Text{text:T.importBad;style:small;color:red;maxLines:1}}
+}
+if count(healthRows)==0{Text{text:"aucune mesure";style:small;color:muted}}
+else{for x in healthRows key x.n{
+Row{gap:8;align:center;fill:width
+Text{text:get(healthLabel,x.n,x.n);style:small;weight:1;color:foreground;maxLines:1}
+Text{text:(x.r.fallback??false)?"↺ "+fmtDuration(x.age):fmtDuration(x.age);style:label;color:(x.r.ok??false)&&!(x.r.fallback??false)&&!(x.r.stale??false)?muted:red;maxLines:1}
+Text{text:(x.r.ok??false)?"✓":"✗";style:label;bold:true;color:(x.r.ok??false)?accent:red}
+}
+}}
+Button{height:48;text:T.exportCfg;color:accent;onTap:copy(configTxt)}
+Button{height:48;text:T.exportArchive;color:accent;onTap:copy(archiveTxt)}
+Button{height:48;text:diagDone?T.diagDone:T.diag;color:soft;onTap:{copy(toJson({lastOk:lastOk,lastAt:lastAt,health:healthRows}));diagDone=true}}
+Box{fill:width;height:48;radius:12;padding:[0,12];align:center;background:alpha(red,0.06);border:1;borderColor:alpha(red,0.22);onTap:clearAsk=!clearAsk
+Row{gap:8;align:center;fill:width
+Text{text:T.clear;fontSize:13;bold:true;color:red;weight:1;maxLines:1}
+Text{text:clearAsk?"−":"+";fontSize:16;color:red}
+}
+}
+if clearAsk{
+Text{text:T.clearAsk;style:small;color:foreground;align:center;maxLines:2}
+Row{gap:8;fill:width
+Button{height:48;weight:1;text:T.yes;color:red;onTap:{run("find ~/.cache -maxdepth 1 -name 'espn-*.json' -delete");clearAsk=false;refresh()}}
+Button{height:48;weight:1;text:T.no;color:soft;onTap:clearAsk=false}
+}
+}
+}else{
+Section{c:accent;t:T.about;sub:T.trust}
+Text{text:T.version+" · 5.23.0";style:small;color:foreground;maxLines:1}
+Text{text:T.source+" · ESPN";style:small;color:foreground;maxLines:1}
+Text{text:S.dataBy;style:small;color:soft;maxLines:2}
+Button{height:48;text:T.diag;color:soft;onTap:copy(toJson({version:"5.23.0",lastOk:lastOk,lastAt:lastAt}))}
+}
+Spacer{height:16}
+}
+BottomDock{}
+}
 }else if labOpen{
-  Column {
-    scroll: true
-    gap: 10
-    padding: [4, 8]
+  Column { weight: 1; gap: 0
+    Column {
+      scroll: true
+      weight: 1
+      gap: 10
+      padding: [4, 8]
     Row {
       gap: 10
       align: center
       padding: [8, 10]
-      Text { text: "←"; fontSize: 22; color: accent; width: 44; height: 44; align: center; onTap: { labOpen = false } }
-      Text { text: "laboratoire des modèles"; fontSize: 16; fontWeight: 650; weight: 1; maxLines: 1 }
+      Text { text: "←"; fontSize: 22; color: accent; width: 48; height: 48; align: center; onTap: { labOpen = false } }
     }
 
     Box {
@@ -4079,7 +2649,9 @@ if settingsOpen{
       }
     }
 
-    Spacer { height: 20 }
+      Spacer { height: 20 }
+    }
+    BottomDock{}
   }
 }else if setupNeeded{
 let _inl85716_q=lower(trim(query))
@@ -4148,12 +2720,17 @@ Column {
   background: linear(0, 0, 0, 1, [alpha(amCCyan, 0.10), alpha(background, 0.0), alpha(amCPink, 0.08)])
 
   Row { gap: 8; align: center
+    Text { text: "←"; fontSize: 22; color: accent; width: 48; height: 48; align: center; onTap: { detailMode = ""; handoff = null } }
     Column { weight: 1; gap: 1
-      Text { text: "Après-match"; style: title; bold: true; maxLines: 1 }
-      Text { text: "lecture statistique du match"; style: label; color: muted; maxLines: 1 }
+      Text { text: (amCur == null ? hName : (amCur.home.name ?? amCur.home.abbr ?? hName)) + (hasActual ? " " + amGF + "–" + amGA + " " : " – ") + (amCur == null ? aName : (amCur.away.name ?? amCur.away.abbr ?? aName)); style: title; bold: true; maxLines: 1 }
+      Text { text: lang == "fr" ? ("Après-match · " + (hasActual ? "terminé" : "à venir")) : ("Post-match · " + (hasActual ? "full time" : "upcoming")); style: label; color: muted; maxLines: 1 }
     }
-    Button { text: "actualiser"; color: muted; padding: 6; onTap: refresh() }
-    Text { text: "⚙"; fontSize: 16; color: amCCyan; padding: [8, 6]; onTap: { settingsOpen = true; screen() } }
+    Button { text: lang == "fr" ? "copier" : "copy"; color: muted; height: 48; padding: 6; onTap: copy((amCur == null ? hName : (amCur.home.name ?? amCur.home.abbr ?? hName)) + (hasActual ? " " + amGF + "–" + amGA + " " : " – ") + (amCur == null ? aName : (amCur.away.name ?? amCur.away.abbr ?? aName)) + " · " + (amCur == null ? league : (amCur.league ?? league))) }
+  }
+  Row { gap: 6; align: center
+    Spacer { weight: 1 }
+    Button { text: "actualiser"; color: muted; height: 48; padding: 6; onTap: refresh() }
+    Text { text: "⚙"; fontSize: 16; color: amCCyan; width: 48; height: 48; align: center; onTap: { settingsOpen = true; screen() } }
   }
 
   if preds == null {
@@ -4317,6 +2894,10 @@ Column {
           }
         }
       }
+      Chapter { id: "post-classement"; n: "7"; t: lang == "fr" ? "Classement" : "Standings"; sub: pmTb == null ? (lang == "fr" ? "classement complet de la compétition" : "full competition table") : (lang == "fr" ? "classement complet · équipes du match en évidence" : "full table · match teams highlighted"); c: amCLime }
+      if indexOf(openChapters, "post-classement") >= 0 {
+        StandingsSection { tablesList: pmTb == null ? [] : [pmTb]; hlA: pmHAbbr; hlB: pmAAbbr }
+      }
       Spacer { height: 12 }
     }
   }
@@ -4329,15 +2910,21 @@ Column {
   background: linear(0, 0, 0.55, 1, [alpha(pmHColor, 0.24), "#070b12", "#060a11", alpha(pmAColor, 0.18), "#04070c"])
   if hero == null { Text { text: "Aucun match à préparer."; style: muted } }
   else {
+    Row { gap: 8; align: center
+      Text { text: "←"; fontSize: 22; color: accent; width: 48; height: 48; align: center; onTap: { handoff = null; detailMode = "" } }
+      Column { weight: 1; gap: 1
+        Text { text: hName + " – " + aName; style: title; bold: true; maxLines: 1 }
+        Text { text: (lang == "fr" ? "Avant-match · coup d’envoi " : "Pre-match · kick-off ") + fmtTime(hero.at, "HH:mm"); style: label; color: muted; maxLines: 1 }
+      }
+      Button { text: lang == "fr" ? "copier" : "copy"; color: muted; height: 48; padding: 6; onTap: copy(hName + " – " + aName + " · " + fmtTime(hero.at, "EEE d/MM HH:mm") + " · " + league) }
+    }
     Row { gap: 6; align: center
       Row { gap: 5; align: center; weight: 1; padding: [5, 3]; radius: 8; background: alpha(foreground, 0.035); border: 1; borderColor: alpha(foreground, 0.06)
         Box { size: 6; radius: 3; background: ageTxt == "" ? muted : pmCGood }
         Text { text: handoff != null ? "calendrier · " + (handoff.tag ?? "") : curMatch != null && curMatch.ts != null ? "données " + ageTxt : "aucune donnée live"; style: label; color: muted; maxLines: 1 }
       }
-      Text { text: "← retour"; style: label; bold: true; color: pmCAmber; padding: [6, 3]; radius: 8; background: alpha(pmCAmber, 0.12); border: 1; borderColor: alpha(pmCAmber, 0.22); onTap: { handoff = null; detailMode = "" } }
-      Text { text: "actualiser"; style: label; bold: true; color: pmCCyan; padding: [6, 3]; radius: 8; background: alpha(pmCCyan, 0.12); border: 1; borderColor: alpha(pmCCyan, 0.22); onTap: run("owl-send 20-my-matches.owl refresh") }
-      Text { text: "copier"; style: label; bold: true; color: pmCViolet; padding: [6, 3]; radius: 8; background: alpha(pmCViolet, 0.12); border: 1; borderColor: alpha(pmCViolet, 0.22); onTap: copy(hName + " – " + aName + " · " + fmtTime(hero.at, "EEE d/MM HH:mm") + " · " + league) }
-      Text { text: "⚙"; fontSize: 16; color: pmCCyan; padding: [6, 3]; radius: 8; background: alpha(pmCCyan, 0.12); border: 1; borderColor: alpha(pmCCyan, 0.22); onTap: { settingsOpen = true; screen() } }
+      Button { text: "actualiser"; color: muted; height: 48; padding: 6; onTap: run("owl-send 20-my-matches.owl refresh") }
+      Text { text: "⚙"; fontSize: 16; color: pmCCyan; width: 48; height: 48; align: center; radius: 10; background: alpha(pmCCyan, 0.12); border: 1; borderColor: alpha(pmCCyan, 0.22); onTap: { settingsOpen = true; screen() } }
     }
     Box { fill: width; padding: 8; radius: 18; background: linear(0, 0, 1, 1, [alpha(pmHColor, 0.34), alpha(background, 0.30), alpha(pmAColor, 0.34)]); border: 1; borderColor: alpha(mix(pmHColor, pmAColor, 0.5), 0.30)
       Column { gap: 4
@@ -4499,6 +3086,7 @@ Column {
             Text { text: aGF + " buts marqués · " + aGA + " encaissés"; style: label; color: muted; maxLines: 1 }
           }
         }
+        StandingsSection { tablesList: pmTb == null ? [] : [pmTb]; hlA: pmHAbbr; hlB: pmAAbbr }
         AmSectionTitle { t: "5 prochains"; c: cTeal; sub: "touche un match pour ouvrir son avant-match · du plus proche au plus lointain" }
         Row { gap: 8
           Column { weight: 1; gap: 2
@@ -5441,12 +4029,7 @@ Column {
   }
 }
 }else{
-Row{gap:8;align:center;fill:width
-Text{text:"●  "+(liveBadge!=""?liveBadge:statusTxt);style:label;color:spinning?"#22c55e":lastOk==false?"#ef4444":(liveBadge!=""?foreground:soft);weight:1;height:38;align:center;padding:[0,10];radius:12;background:alpha(foreground,0.035);border:1;borderColor:alpha(foreground,0.07);maxLines:1;onTap:refresh()}
-Text{text:"labo ▸";style:label;bold:true;color:uiPop;height:38;align:center;padding:[0,13];radius:12;background:linear(0,0,1,1,[alpha(uiPop,0.20),alpha(uiPop,0.05)]);border:1;borderColor:alpha(uiPop,0.34);maxLines:1;onTap:{settingsOpen=false;labOpen=true;screen()}}
-Text{text:"⚙";fontSize:17;color:accent;width:38;height:38;align:center;radius:12;background:alpha(foreground,0.05);border:1;borderColor:alpha(foreground,0.12);maxLines:1;onTap:{labOpen=false;settingsOpen=true;screen()}}
-}
-MainList{weight:1;chrome:false}
+HomePane{expand:true;weight:1}
 }
 }
 }

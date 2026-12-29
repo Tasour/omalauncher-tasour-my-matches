@@ -9,7 +9,7 @@ Scores live, calendrier, classements, coupes, cotes, xG et une trajectoire de
 performance sur 20 matchs — sans compte, sans backend, sans publicité.
 
 [![OWL 16](https://img.shields.io/badge/OWL-16-7ee787?style=flat-square)](https://github.com/SimonSchubert/omalauncher)
-[![Widget](https://img.shields.io/badge/widget-5.22.10-79c0ff?style=flat-square)](https://github.com/Tasour/omalauncher-tasour-my-matches)
+[![Widget](https://img.shields.io/badge/widget-5.23.0-79c0ff?style=flat-square)](https://github.com/Tasour/omalauncher-tasour-my-matches)
 [![Pre-match](https://img.shields.io/badge/app-1.0.23-ffa657?style=flat-square)](https://github.com/Tasour/omalauncher-tasour-my-matches)
 [![MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 [![Offline tests](https://img.shields.io/badge/tests-offline%20suite-brightgreen?style=flat-square)](CONTRIBUTING.md#before-opening-a-pull-request)
@@ -83,9 +83,11 @@ Trois couches, volontairement simples :
 1. **Sources publiques** — ESPN pour le live, les fixtures, les classements, les
    cotes, les compos et les actus ; Football-Data.co.uk pour les xG de secours ;
    Understat pour l'historique xG des cinq grands championnats.
-2. **Moteur local** — scripts `bash`/`jq`/`perl`, synchronisation Python et
-   analyse Node. Les données sont normalisées, dédupliquées et écrites dans
-   `~/.cache/` ; une source lente ne bloque jamais l'écran.
+2. **Moteur local** — importateur Python partagé (`football_import.py`) avec
+   cache brut conditionnel, verrous, repli hors ligne et santé des sources,
+   plus synchronisation Football-Data/FotMob et analyse Node. Les données sont
+   normalisées, dédupliquées et écrites atomiquement dans `~/.cache/` ; une
+   source lente ne bloque jamais l'écran.
 3. **OWL / Omalauncher** — la tuile et l'app lisent ces caches avec les sources
    `file(...)` et `cmd(...)`. Canvas dessine les graphiques sans animation
    continue, pour rester lisible et économe.
@@ -133,10 +135,10 @@ cd ~/.config/omalauncher/widgets/omalauncher-tasour-my-matches
 
 cp widget/my-match.optimized.owl ~/.config/omalauncher/widgets/20-my-matches.owl
 cp widget/prematch.owl          ~/.config/omalauncher/widgets/prematch.owl
-cp scripts/fd-sync.py scripts/fd-analysis.js scripts/fd-analysis.sh \
-  scripts/nat-crests.sh scripts/fotmob_xg.py scripts/prematch-history.py \
-  scripts/prematch-preds.py scripts/prematch-synthesis.py \
-  ~/.config/omalauncher/widgets/
+cp scripts/football_import.py scripts/fd-sync.py scripts/fd-analysis.js \
+  scripts/fd-analysis.sh scripts/nat-crests.sh scripts/fotmob_xg.py \
+  scripts/prematch-history.py scripts/prematch-preds.py \
+  scripts/prematch-synthesis.py ~/.config/omalauncher/widgets/
 ```
 
 Facultatif : `scripts/prematch-sota.py`, `scripts/prematch-backtest.py` et
@@ -160,7 +162,9 @@ synchronisation Understat/Football-Data.
 - **Accueil** : la tuile montre le prochain match et les résultats. Le bandeau
   ouvre directement le bon avant-match.
 - **Centre de match** : onglets Mes matchs / Rivaux / Top 5 / Europe,
-  classements repliés, calendrier et arbres de coupe.
+  classements complets visibles par défaut et repliables, calendrier et arbres de coupe.
+- **Avant-match et après-match** : le classement complet est accessible dans le
+  contexte et dans un chapitre dédié après le match, avec bascule persistant.
 - **Avant-match** : Aperçu, Stats, Analyse, Infos. Les compositions apparaissent
   seulement quand elles sont publiées.
 - **Jour de match** : activez les rappels, Goal Flash et l'anti-spoiler depuis
@@ -195,7 +199,10 @@ neutralisés. Le test de décharge appareil reste une validation manuelle.
 - live : 1 min uniquement quand un match est en direct, sinon source gated ;
 - scoreboards : 15 min ; classements : 6 h ; cotes : 1 h ; xG : 12 h ;
 - cache-first : un échec réseau conserve la dernière capture valide ;
-- écritures de caches atomiques, backoff, `Retry-After` et jitter ;
+- cache brut ESPN partagé et conditionnel (`ETag`/`Last-Modified`), verrous
+  par clé, disjoncteur et jitter ; panneau « État des sources » dans les réglages ;
+- écritures de caches atomiques, backoff et validation des réponses avant
+  remplacement d'un cache valide ;
 - pas d'animation permanente dans les graphiques ; images plafonnées.
 
 Le widget principal et l'app restent compacts : le premier tient en 6×4, l'app
@@ -204,8 +211,8 @@ est pensée pour un écran de téléphone, pas pour un dashboard de bureau.
 ## Tests
 
 ```sh
-make test       # suite rapide hors ligne : extraction, bash -n, fixtures, garde-fous
-make test-all   # sources secondaires, pannes réseau, concurrence de caches
+make test       # suite rapide hors ligne : owl-check, fixtures CLI, garde-fous, caches xG
+make test-all   # sources secondaires, pannes réseau, concurrence de caches, xG
 ```
 
 `owl-check` reste la validation de rendu sur l'appareil. La CI portable est

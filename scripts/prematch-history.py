@@ -21,6 +21,7 @@ servir aux résultats.
 import csv
 import datetime as dt
 import glob
+import hashlib
 import json
 import math
 import os
@@ -35,6 +36,14 @@ CLAMP = 0.35
 HALF_LIFE = 75.0
 WINDOW = 5
 MIN_PRIOR = 3
+
+
+def load(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return default
 
 
 def num(x):
@@ -379,7 +388,23 @@ def fit(samples):
     }
 
 
+def _input_sig():
+    h = hashlib.sha256()
+    for path in sorted(glob.glob(str(FD_DIR / "*.csv"))):
+        try:
+            st = os.stat(path)
+            h.update(f"{os.path.basename(path)}|{st.st_size}|{int(st.st_mtime)}|".encode())
+        except OSError:
+            pass
+    return h.hexdigest()
+
+
 def cmd_sync(_argv):
+    sig = _input_sig()
+    old = load(OUT, None)
+    if isinstance(old, dict) and old.get("inputSig") == sig and old.get("n") is not None:
+        print(json.dumps({k: old.get(k) for k in ("n", "xgN", "adj", "prob", "model")}, ensure_ascii=False))
+        return 0
     samples = load_samples()
     result = fit(samples)
     if result is None:
@@ -387,6 +412,7 @@ def cmd_sync(_argv):
     ml = fit_market_lambda(samples)
     if ml is not None:
         result["marketLambda"] = ml
+    result["inputSig"] = sig
     tmp = str(OUT) + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, separators=(",", ":"))
